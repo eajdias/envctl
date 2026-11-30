@@ -629,6 +629,13 @@ tweaks:
     type: "Service"
     category: "services"
 
+  - id: "svc-trkwks"
+    description: "Stop & disable Distributed Link Tracking Client (NTFS link tracker; useless I/O for dev, from ambiente-desktop 02-energia)"
+    name: "TrkWks"
+    value: "Disabled"
+    type: "Service"
+    category: "services"
+
   # --- Services: Manual, not Disabled (11 services) ---
   # windows11-clean hard-disables most of these; envctl only relaxes the
   # startup type, so the service still starts on demand and nothing the

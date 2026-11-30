@@ -146,7 +146,7 @@ func TestLoadManifestsFromDiskOrEmbed(t *testing.T) {
 		t.Fatalf("failed to load debloat manifest: %v", err)
 	}
 
-	const expectedDebloat = 99
+	const expectedDebloat = 100
 	if len(debloat) != expectedDebloat {
 		t.Errorf("expected exactly %d debloat tweaks, got %d", expectedDebloat, len(debloat))
 	}

@@ -15,6 +15,17 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Added
 
+- **desktop/notebook:** `envctl run desktop --profile X --with-*` replica os
+  três kits de forma adaptativa (`desktop-atual/generico`, `notebook-alta/
+  baixa`, `windows-dev`) com seleção por categoria (`--with-games --with-dev
+  --with-performance --with-media --with-browser --with-rede --with-emuladores
+  --with-servicos`, `--with-tuning-arriscado`, `--with-agentes-completos`,
+  `--dry-run`): tuning desktop (governor/zram lz4/tmp 8G/sysctl/limine/scx) e
+  notebook (BD-PROCHOT unlock, schedutil/bfq preservados), rede+iwd/sshd/ufw/
+  snapper/health-checks, 2 seeds de emulador (snes9x/rmg), Brave policies,
+  fish kit merge, opencode mínimo zero-fricção, 8 serviços headless
+  (manifesto `services.yaml`, provisionador, auditoria) e guia Windows DEV.
+  Skills: `syncthing-ops` + `termux-phone` absorvidas (catálogo 12→14).
 - **self-update:** `envctl self-update` (opt-in, sem sudo) — resolve a última
   release via API, baixa o asset loose + `SHA256SUMS.txt`, verifica o hash e
   instala por cima do binário com `.bak.YYYYMMDD-HHMMSS` ao lado (rename antes

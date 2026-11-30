@@ -128,8 +128,8 @@ recopilado aqui).
 ## 📄 6. `manifests/debloat_windows.yaml`
 
 Debloat do Windows 11 absorvido do `windows11-clean` — aplicado pelo perfil
-`envctl run windows` ou standalone via `envctl run debloat`. São **99 tweaks**
-(38 registro + 34 Appx + 9 serviços `Disabled` + 11 serviços `Manual` + 4
+`envctl run windows` ou standalone via `envctl run debloat`. São **100 tweaks**
+(38 registro + 34 Appx + 10 serviços `Disabled` + 11 serviços `Manual` + 4
 startup entries + 3 `Command` + 1 `Onedrive` + suporte a `Binary`) em 8
 categorias (`telemetry`, `privacy`, `gaming`, `apps`, `services`, `startup`,
 `power`, `onedrive`). Reusa o schema de `windows.yaml` com tipos extras:
