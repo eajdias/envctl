@@ -13,7 +13,7 @@ o runtime degrada o catálogo para **nome + location** — nesse modo a auto-ati
 **não acontece** (0 chamadas de `activate_skill` observadas). Com 14 skills, o catálogo
 cabe no default e a description volta a chegar ao modelo.
 
-## As 12
+## As 14
 
 | # | Skill | Papel | Por que merece slot |
 |---|---|---|---|
@@ -56,7 +56,7 @@ o arquivo correspondente**.
 | `grilling` + `ask-questions-if-underspecified` | `clarify-before-acting` |
 | `universal-test-runner` | `references/testing.md` |
 | `docs-sync` | regra no `AGENTS.md` + `references/docs-sync.md` |
-| `go-development`, `python-development`, `nextjs-standalone-deploy`, `database-ops`, `docker`, `frontend-markup`, `ssh-vps`, `tailscale`, `syncthing-ops`, `mcp-tool-design`, `api-contract-design`, `jwt-hs256-node`, `simple-feature-flag`, `headless-gui-probe`, `aur-headless-install`, `phone-e164-normalization`, `bulk-postgres-import`, `skill-miner`, `skill-generalizer`, `skill-personalizer` | `code-playbooks/references/` ou AGENTS do projeto que usa |
+| `go-development`, `python-development`, `nextjs-standalone-deploy`, `database-ops`, `docker`, `frontend-markup`, `ssh-vps`, `tailscale`, `mcp-tool-design`, `api-contract-design`, `jwt-hs256-node`, `simple-feature-flag`, `headless-gui-probe`, `aur-headless-install`, `phone-e164-normalization`, `bulk-postgres-import`, `skill-miner`, `skill-generalizer`, `skill-personalizer` | `code-playbooks/references/` ou AGENTS do projeto que usa |
 | `cachyos-gaming-setup` | `docs/guides/cachyos-gaming.md` (repositório) |
 | `windows-debloat` | `docs/guides/windows-debloat-tier3.md` (repositório) |
 | `vps-provisioning`, `linux-performance-tuning` | docs do repo do envctl (o global vira uma linha) |
@@ -70,4 +70,4 @@ o arquivo correspondente**.
   (semântica de `String.slice`: conta caracteres, não bytes). O repo garante
   `description + 2 + when_to_use ≤ 247` nas skills que declaram o campo, e
   `TestWhenToUseFitsCommandCodeCatalog` trava isso.
-- Fechado em 12 pela aritmética: `25 + N×391 ≤ 8000` (default) ⇒ `N ≤ 20`.
+- Fechado em 14 pela aritmética: `25 + N×391 ≤ 8000` (default) ⇒ `N ≤ 20`.

@@ -27,7 +27,7 @@ envctl run tweaks
 # Apenas variáveis de ambiente (NODE_PATH, ENVCTL_TEMP) e arquivos de shell
 envctl run shell
 
-# Apenas catálogo de 12 skills do OpenCode/CommandCode
+# Apenas catálogo de 14 skills do OpenCode/CommandCode
 envctl run skills
 
 # Limpeza de acúmulo do OpenCode (cache duplicado, tool-output, scratch >24h)

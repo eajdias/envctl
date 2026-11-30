@@ -18,7 +18,7 @@ Este documento estabelece as diretrizes fundamentais que guiam o desenvolvimento
 - A camada de **Infraestrutura** lida com a realidade suja do sistema operacional (subshells, pipes, registry, códigos de saída de processos, gerenciamento de pacotes por OS).
 
 ### C. Self-Contained Binary (`//go:embed`)
-- O binário compilado (`envctl` / `envctl.exe`) carrega todos os manifestos declarativos, templates de configuração e as 12 skills em tempo de compilação.
+- O binário compilado (`envctl` / `envctl.exe`) carrega todos os manifestos declarativos, templates de configuração e as 14 skills em tempo de compilação.
 - Permite execução offline ou via pendrive sem requisições HTTP adicionais para baixar assets de configuração.
 
 ---
@@ -40,6 +40,6 @@ Este documento estabelece as diretrizes fundamentais que guiam o desenvolvimento
    - Python: `uv` (ferramentas), `ruff`, `pyright` (type checker).
 5. **Ecossistema OpenCode & CommandCode com 12 skills:**
    - Implantação de `opencode.json`, `package.json` e `AGENTS.md`.
-   - Extração das 12 skills do OpenCode/CommandCode para `~/.config/opencode/skills` e `~/.commandcode/skills`.
+   - Extração das 14 skills do OpenCode/CommandCode para `~/.config/opencode/skills` e `~/.commandcode/skills`.
 6. **Verificação, Diagnóstico e Relatório:**
    - Auditoria completa via `envctl doctor` com checagens diagnósticas de todo o ecossistema e opção de auto-remediação (`--fix`).

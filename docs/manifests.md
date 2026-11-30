@@ -13,7 +13,7 @@ manifests/
 ├── performance_cachyos.yaml # Perfil opt-in CachyOS (zram; sem tuning genérico)
 ├── git.yaml         # Otimizações de performance e configurações globais do Git
 ├── shell.yaml       # Variáveis de ambiente, diretórios protegidos e templates de arquivo
-├── skills.yaml      # Catálogo das 12 skills de agentes de IA (com escopo por ambiente)
+├── skills.yaml      # Catálogo das 14 skills de agentes de IA (com escopo por ambiente)
 └── windows.yaml     # Tweaks de registro, Developer Mode e fontes do Windows 11
 ```
 

@@ -1,7 +1,7 @@
 <!-- envctl:managed:start -->
 # Índice de Skills (OpenCode e CommandCode)
 
-> Catálogo de **12 skills**. Regra de entrada: só entra o que o modelo
+> Catálogo de **14 skills**. Regra de entrada: só entra o que o modelo
 > não faria sozinho (preferência sua, procedimento não-óbvio, armadilha paga).
 > Conhecimento de ferramenta e receita de projeto ficam em `code-playbooks/references/`.
 > Índice é para desempate — o corpo só é lido quando a skill carrega.
@@ -22,6 +22,8 @@
 | Lembrar lições/padrões entre sessões | `agent-memory` |
 | Convenção de stack, ferramenta ou domínio (Go, Python, SQL, infra, frontend, MCP…) | `code-playbooks` |
 | Auditar ou provisionar o ambiente da máquina | `envctl` |
+| Sync do homelab travado, share Syncthing, folder marker missing | `syncthing-ops` |
+| Celular via adb/Termux (sshd, backup, Tailscale) | `termux-phone` |
 
 ## Regras que valem sempre (vêm do `AGENTS.md`, não de skill)
 

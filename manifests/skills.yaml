@@ -66,3 +66,13 @@ skills:
       source: configs/skills/writing-plans
       target_dir: ""
       enabled: true
+    - name: syncthing-ops
+      description: "Operar o Syncthing do homelab via REST API (shares, sync travado, folder marker missing)"
+      source: configs/skills/syncthing-ops
+      target_dir: ""
+      enabled: true
+    - name: termux-phone
+      description: "Operar o celular Android via adb/Termux (sshd, backup, Tailscale)"
+      source: configs/skills/termux-phone
+      target_dir: ""
+      enabled: true
