@@ -490,6 +490,18 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 				pterm.Info.Printf("  • %s\n", applied)
 			}
 		}
+		apps, _ := appCtx.DesktopAppsUC.Provision(context.Background(), usecase.DesktopAppsOptions{
+			Profile: profile,
+			Browser: cats.Browser,
+			Media:   cats.Media,
+			Dev:     cats.Dev,
+			DryRun:  true,
+		})
+		if apps != nil {
+			for _, applied := range apps.Applied {
+				pterm.Info.Printf("  • %s\n", applied)
+			}
+		}
 		pterm.Info.Println("Dry-run: nothing was written.")
 		return
 	}
@@ -498,6 +510,9 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 	}
 	if cats.Rede {
 		runDesktopRede(profile, cats)
+	}
+	if cats.Browser || cats.Media || cats.Dev {
+		runDesktopApps(profile, cats)
 		return
 	}
 	pterm.Info.Println("Plan validated. Provisioning per category lands in tasks 02-09; re-run with --dry-run to preview.")
@@ -555,15 +570,33 @@ func runDesktopRede(profile entity.DesktopProfile, cats entity.DesktopCategories
 	}
 }
 
-func joinNames(names []string) string {
-	out := ""
-	for i, name := range names {
-		if i > 0 {
-			out += ", "
-		}
-		out += name
+func runDesktopApps(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	ctx := context.Background()
+	if (cats.Browser) && os.Geteuid() == 0 {
+		pterm.Warning.Println("Running as root: user-level steps (xdg-mime, fisher) apply to root, not your user. Prefer `sudo -v` as your user.")
 	}
-	return out
+	if cats.Browser {
+		if err := executil.SudoPreflight(); err != nil {
+			pterm.Warning.Printf("Privileged browser steps skipped: %v\n", err)
+		}
+	}
+	res, err := appCtx.DesktopAppsUC.Provision(ctx, usecase.DesktopAppsOptions{
+		Profile: profile,
+		Browser: cats.Browser,
+		Media:   cats.Media,
+		Dev:     cats.Dev,
+		DryRun:  false,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop apps provisioning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
+	}
 }
 
 func runProvidersProvisioning() {
@@ -853,4 +886,15 @@ func runTweakStack(spinnerMsg, failMsg, doneMsg string, uc *usecase.ProvisionTwe
 	}
 
 	spinner.Success(fmt.Sprintf(doneMsg, len(results)))
+}
+
+func joinNames(names []string) string {
+	out := ""
+	for i, name := range names {
+		if i > 0 {
+			out += ", "
+		}
+		out += name
+	}
+	return out
 }

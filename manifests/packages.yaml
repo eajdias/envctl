@@ -1228,6 +1228,39 @@ packages:
     category: system
     check_command: hdparm -V
 
+  # ============================================================================
+  # Arch desktop media (absorbed from ambiente-desktop-cachyos 11-midia,
+  # Task 06, probed 30/11 live: gwenview/kdeconnect/solaar check_commands
+  # verified; strawberry has no install on this host so it ships without
+  # check_command and the manager falls back to `pacman -Q`)
+  # ============================================================================
+  - id: strawberry
+    name: Strawberry music player (foobar replacement on Linux)
+    type: pacman
+    os: arch,cachyos
+    category: desktop-apps
+
+  - id: gwenview
+    name: Gwenview image viewer
+    type: pacman
+    os: arch,cachyos
+    category: desktop-apps
+    check_command: gwenview --version
+
+  - id: kdeconnect
+    name: KDE Connect (phone pairing; ufw 1716 already open)
+    type: pacman
+    os: arch,cachyos
+    category: desktop-apps
+    check_command: kdeconnect-cli --version
+
+  - id: solaar
+    name: Solaar (Logitech device manager)
+    type: pacman
+    os: arch,cachyos
+    category: desktop-apps
+    check_command: solaar --version
+
   - id: yt-dlp
     name: yt-dlp (media download via uv tool)
     type: pip

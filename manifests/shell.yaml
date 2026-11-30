@@ -388,6 +388,24 @@ config_files:
     os: arch,cachyos
     seed_if_missing: true
 
+  - id: brave_origin_flags
+    description: "Brave Origin flags (XWayland workaround + VA-API; user can revert to test native Wayland; seed only)"
+    source: "configs/brave-flags.conf"
+    destination: "~/.config/brave-origin-flags.conf"
+    strict_acl: false
+    category: "browser"
+    os: arch,cachyos
+    seed_if_missing: true
+
+  - id: fish_kit_block
+    description: "fish kit layer (EDITOR/fzf/abbrs/es+dl, mise activate; merged over the distro cachyos-config source line, never overwritten)"
+    source: "configs/fish-kit-block.fish"
+    destination: "~/.config/fish/config.fish"
+    strict_acl: false
+    category: "shell"
+    os: arch,cachyos
+    merge: script_sections
+
 directories:
   - path: "~/Documents/SSH-keys"
     strict_acl: true
