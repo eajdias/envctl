@@ -524,7 +524,14 @@ func TestVerifyScriptDryRunLabelsUnavailableExplicitLint(t *testing.T) {
 	dir := t.TempDir()
 	initRepo(t, dir)
 	path := nodeOnlyPath(t)
-	writeTestFile(t, dir, "package.json", `{"name":"fixture","packageManager":"pnpm@11.0.0","scripts":{"lint":"true"}}`)
+	// The fixture needs a package manager that is absent from the restricted
+	// test PATH so the explicit lint is genuinely unrunnable. A hardcoded
+	// manager (pnpm) breaks on hosts with a system-wide install
+	// (/usr/bin/pnpm): the script then correctly reports [blocking] and the
+	// test fails for environment reasons, not product reasons. Pick the first
+	// absent manager so the test is hermetic on any host.
+	manager := firstAbsentManager(t, path)
+	writeTestFile(t, dir, "package.json", `{"name":"fixture","packageManager":"`+manager+`@99.0.0","scripts":{"lint":"true"}}`)
 
 	code, out := runVerify(t, dir, []string{"PATH=" + path}, "--dry-run")
 	if code != 0 {
@@ -533,6 +540,29 @@ func TestVerifyScriptDryRunLabelsUnavailableExplicitLint(t *testing.T) {
 	if !strings.Contains(out, "[skip] package.json lint") {
 		t.Errorf("dry run must show an unavailable explicit lint as skipped, got:\n%s", out)
 	}
+}
+
+// firstAbsentManager returns the first Node package manager with no
+// executable in the given PATH-style directory list. It adapts the
+// unavailable-tool fixtures to the host instead of assuming a manager is
+// missing (a system pnpm in /usr/bin breaks that assumption).
+func firstAbsentManager(t *testing.T, path string) string {
+	t.Helper()
+	for _, m := range []string{"pnpm", "npm", "yarn", "bun"} {
+		absent := true
+		for _, dir := range strings.Split(path, string(os.PathListSeparator)) {
+			st, err := os.Stat(filepath.Join(dir, m))
+			if err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+				absent = false
+				break
+			}
+		}
+		if absent {
+			return m
+		}
+	}
+	t.Skip("every package manager is present in the test PATH; cannot test unavailable-lint labeling")
+	return ""
 }
 
 func TestVerifyScriptClassifiesUnavailableESLintAsSkip(t *testing.T) {
