@@ -370,6 +370,24 @@ config_files:
     os: arch,cachyos
     seed_if_missing: true
 
+  - id: emulator_snes9x
+    description: "Snes9x seed (no heavy filters on weak CPUs, saves under ~/Emuladores; seed only)"
+    source: "configs/emulators/snes9x.conf"
+    destination: "~/.config/snes9x/snes9x.conf"
+    strict_acl: false
+    category: "gaming"
+    os: arch,cachyos
+    seed_if_missing: true
+
+  - id: emulator_rmg
+    description: "RMG seed (saves/states/screenshots under ~/Emuladores; seed only)"
+    source: "configs/emulators/rmg.cfg"
+    destination: "~/.config/RMG/mupen64plus.cfg"
+    strict_acl: false
+    category: "gaming"
+    os: arch,cachyos
+    seed_if_missing: true
+
 directories:
   - path: "~/Documents/SSH-keys"
     strict_acl: true

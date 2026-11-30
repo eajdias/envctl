@@ -181,6 +181,8 @@ var gamingEmulatorConfigs = []emulatorConfigCheck{
 	{target: "emulator-config eden", path: "~/.config/eden/qt-config.ini", key: "backend=1"},
 	{target: "emulator-config vita3k", path: "~/.config/Vita3K/config.yml", key: "backend-renderer: Vulkan"},
 	{target: "emulator-config cemu", path: "~/.config/Cemu/settings.xml", key: "<api>1</api>"},
+	{target: "emulator-config snes9x", path: "~/.config/snes9x/snes9x.conf", key: "SRAMDirectory"},
+	{target: "emulator-config rmg", path: "~/.config/RMG/mupen64plus.cfg", key: "SaveSRAMPath"},
 }
 
 // configHasKey reports whether data contains line containing key, ignoring
