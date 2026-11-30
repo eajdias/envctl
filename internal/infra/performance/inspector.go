@@ -46,7 +46,7 @@ func (i *PerformanceInspector) Snapshot(ctx context.Context) entity.PerformanceS
 			SystemKeepFree: parseJournaldValue(journaldConfig, "SystemKeepFree="),
 		},
 		FSTRIMTimer:            i.readTimer(ctx, "fstrim.timer"),
-		Services:               i.readServices(ctx, []string{"scx_loader", "lactd", "ananicy-cpp", "power-profiles-daemon", "systemd-oomd", "sshd", "chronyd", "avahi-daemon"}),
+		Services:               i.readServices(ctx, []string{"scx_loader", "lactd", "ananicy-cpp", "power-profiles-daemon", "systemd-oomd", "sshd", "chronyd", "avahi-daemon", "ntfy", "nginx", "aria2", "qbittorrent-nox", "filebrowser", "uptime-kuma", "n8n", "changedetection"}),
 		MemoryKB:               readMemTotalKB(filepath.Join(i.root, "proc/meminfo")),
 		UdevSwappinessOverride: readUdevSwappinessOverride(filepath.Join(i.root, "etc/udev/rules.d/30-zram.rules")),
 		SysctlPerfConfPresent:  fileExists(filepath.Join(i.root, "etc/sysctl.d/99-cachyos-perf.conf")),
