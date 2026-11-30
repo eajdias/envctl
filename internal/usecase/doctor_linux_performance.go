@@ -188,6 +188,8 @@ func (uc *DoctorAuditUseCase) auditLinuxPerformance(snapshot entity.PerformanceS
 		addDiag(section.render(snapshot))
 	}
 
+	uc.auditDesktopTuning(snapshot, addDiag)
+
 	// What the profile wants, against what the host will actually apply at the
 	// next boot. The profile's own file being correct proves nothing about the
 	// running host, which is how a vendor file with a later filename kept

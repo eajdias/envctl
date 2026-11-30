@@ -45,9 +45,15 @@ func (i *PerformanceInspector) Snapshot(ctx context.Context) entity.PerformanceS
 			SystemMaxUse:   parseJournaldValue(journaldConfig, "SystemMaxUse="),
 			SystemKeepFree: parseJournaldValue(journaldConfig, "SystemKeepFree="),
 		},
-		FSTRIMTimer: i.readTimer(ctx, "fstrim.timer"),
-		Services:    i.readServices(ctx, []string{"scx_loader", "lactd", "ananicy-cpp", "power-profiles-daemon", "systemd-oomd"}),
-		MemoryKB:    readMemTotalKB(filepath.Join(i.root, "proc/meminfo")),
+		FSTRIMTimer:            i.readTimer(ctx, "fstrim.timer"),
+		Services:               i.readServices(ctx, []string{"scx_loader", "lactd", "ananicy-cpp", "power-profiles-daemon", "systemd-oomd"}),
+		MemoryKB:               readMemTotalKB(filepath.Join(i.root, "proc/meminfo")),
+		UdevSwappinessOverride: readUdevSwappinessOverride(filepath.Join(i.root, "etc/udev/rules.d/30-zram.rules")),
+		SysctlPerfConfPresent:  fileExists(filepath.Join(i.root, "etc/sysctl.d/99-cachyos-perf.conf")),
+		BDProchotScriptPresent: fileExists(filepath.Join(i.root, "usr/local/bin/disable-bd-prochot.sh")),
+		TmpfsTmp:               i.readTmpMount(ctx),
+		MSR:                    i.readMSRParity(ctx),
+		SchedExt:               readTrimmed(filepath.Join(i.root, "sys/kernel/sched_ext/state")),
 	}
 	if i.sysctlDirs != nil {
 		snapshot.Sysctls = resolveSysctlAssignments(i.sysctlDirs, sysctlDropinPath)
@@ -278,6 +284,52 @@ func readTrimmed(path string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(data))
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// readUdevSwappinessOverride reports whether the zram-generator vendor rule is
+// overridden to swappiness 20. Without the override the vendor default 150
+// returns at every boot when zram0 comes up, silently discarding the sysctl
+// drop-in the desktop kit declares.
+func readUdevSwappinessOverride(path string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(data), `SYSCTL{vm.swappiness}="20"`)
+}
+
+// readTmpMount describes the /tmp mount as "SIZE FSTYPE" (e.g. "8G tmpfs"),
+// empty when findmnt reports nothing (tests stub the runner).
+func (i *PerformanceInspector) readTmpMount(ctx context.Context) string {
+	out := strings.TrimSpace(i.output(ctx, "findmnt", "-n", "-o", "SIZE,FSTYPE", "-T", "/tmp"))
+	fields := strings.Fields(out)
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[0] + " " + fields[1]
+}
+
+// readMSRParity reports the BD-PROCHOT bit across CPUs: "par" when every
+// readable CPU shows an even 0x1FC (unlocked), "odd" when any shows odd
+// (EC asserting the throttle), "unknown" when rdmsr is unavailable (no
+// msr-tools, no privilege, or test fixture without the command).
+func (i *PerformanceInspector) readMSRParity(ctx context.Context) string {
+	out := strings.TrimSpace(i.output(ctx, "rdmsr", "-a", "0x1FC"))
+	if out == "" {
+		return "unknown"
+	}
+	for _, field := range strings.Fields(out) {
+		last := field[len(field)-1]
+		if strings.ContainsRune("13579bdfBDF", rune(last)) {
+			return "odd"
+		}
+	}
+	return "par"
 }
 
 func readUint(path string) uint64 {

@@ -469,10 +469,53 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 		pterm.Warning.Println("Games/emulators/browser/media skip with INFO on notebook-baixa (no AVX2/Vulkan/DE).")
 	}
 	if cats.DryRun {
-		pterm.Info.Println("Dry-run: nothing was written (provisioning lands in tasks 02-09).")
+		res, _ := appCtx.DesktopTuningUC.Provision(context.Background(), usecase.DesktopTuningOptions{
+			Profile:        profile,
+			DryRun:         true,
+			TuningArriscad: cats.TuningArriscad,
+			Umbrella:       true,
+		})
+		if res != nil {
+			for _, applied := range res.Applied {
+				pterm.Info.Printf("  • %s\n", applied)
+			}
+		}
+		pterm.Info.Println("Dry-run: nothing was written.")
+		return
+	}
+	if cats.Performance {
+		runDesktopTuning(profile, cats)
 		return
 	}
 	pterm.Info.Println("Plan validated. Provisioning per category lands in tasks 02-09; re-run with --dry-run to preview.")
+}
+
+func runDesktopTuning(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	ctx := context.Background()
+	if err := executil.SudoPreflight(); err != nil {
+		pterm.Warning.Printf("Privileged tuning steps skipped: %v\n", err)
+		pterm.Info.Println("Run 'sudo -v && envctl run desktop' to apply kernel/zram/udev tuning.")
+		return
+	}
+	res, err := appCtx.DesktopTuningUC.Provision(ctx, usecase.DesktopTuningOptions{
+		Profile:        profile,
+		DryRun:         false,
+		TuningArriscad: cats.TuningArriscad,
+		Umbrella:       true,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop tuning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
+	}
+	if res.RebootRequired {
+		pterm.Warning.Println("Reboot required for kernel/udev/zram changes to take effect.")
+	}
 }
 
 func joinNames(names []string) string {

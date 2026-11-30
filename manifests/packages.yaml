@@ -1165,6 +1165,69 @@ packages:
     category: system
     check_command: unzip -v
 
+  # ============================================================================
+  # Arch desktop performance daemons (absorbed from ambiente-desktop-cachyos
+  # 02-kernel-energia/cpu-performance.sh + note-server 01/02 kits, Task 03,
+  # probed 30/11: all in core/extra with live check_commands; python-gobject
+  # is module-only like the other python-* entries, no check_command;
+  # msr-tools uses `pacman -Q` because bare `rdmsr` needs the msr module
+  # loaded and its bare exit code is not a stable installed/healthy signal)
+  # ============================================================================
+  - id: power-profiles-daemon
+    name: power-profiles-daemon (performance profile holder)
+    type: pacman
+    os: arch,cachyos
+    category: system
+    check_command: powerprofilesctl
+
+  - id: cpupower
+    name: cpupower (governor persistence via cpupower.service)
+    type: pacman
+    os: arch,cachyos
+    category: system
+    check_command: cpupower --version
+
+  - id: irqbalance
+    name: irqbalance (IRQ distribution daemon)
+    type: pacman
+    os: arch,cachyos
+    category: system
+    check_command: irqbalance --version
+
+  - id: thermald
+    name: thermald (thermal daemon)
+    type: pacman
+    os: arch,cachyos
+    category: system
+    check_command: thermald --version
+
+  - id: python-gobject
+    name: python-gobject (powerprofilesctl backend)
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+
+  - id: msr-tools
+    name: msr-tools (rdmsr/wrmsr for BD-PROCHOT unlock on battery-less notebooks)
+    type: pacman
+    os: arch,cachyos
+    category: system
+    check_command: pacman -Q msr-tools
+
+  - id: smartmontools
+    name: smartmontools (SMART health monitoring)
+    type: pacman
+    os: arch,cachyos
+    category: system
+    check_command: smartctl --version
+
+  - id: hdparm
+    name: hdparm (HDD standby/idle control)
+    type: pacman
+    os: arch,cachyos
+    category: system
+    check_command: hdparm -V
+
   - id: yt-dlp
     name: yt-dlp (media download via uv tool)
     type: pip
