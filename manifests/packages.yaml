@@ -900,6 +900,75 @@ packages:
     category: cli-tools
     check_command: taplo --version
 
+  # ============================================================================
+  # Arch desktop base absorbed from ambiente-desktop-cachyos 09-dev/dev-setup.sh
+  # (Task 02, probed 30/11: all in extra/; mise-owned runtimes nodejs/npm/pnpm/
+  # go/python/mise/uv stay out — bootstrap/providers own them, pacman would
+  # shadow the shims. mlocate does not exist — plocate is the replacement.)
+  # ============================================================================
+  - id: 7zip
+    name: 7-Zip archiver
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: 7z
+
+  - id: unrar
+    name: unrar extraction utility
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: unrar
+
+  - id: plocate
+    name: plocate file search
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: plocate --version
+
+  - id: fsearch
+    name: fsearch instant file search
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: fsearch --version
+
+  - id: aria2
+    name: aria2 multi-connection downloader
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: aria2c --version
+
+  - id: kitty
+    name: kitty GPU terminal
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: kitty --version
+
+  - id: parallel
+    name: GNU parallel shell job runner
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: parallel --version
+
+  - id: reflector
+    name: reflector pacman mirror updater
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: reflector -h
+
+  - id: pacman-contrib
+    name: pacman-contrib (paccache cache cleaner)
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: paccache --version
+
   - id: python-yaml
     name: pyyaml (YAML for python agent scripts)
     type: pacman
