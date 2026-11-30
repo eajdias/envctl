@@ -480,11 +480,24 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 				pterm.Info.Printf("  • %s\n", applied)
 			}
 		}
+		rede, _ := appCtx.DesktopRedeUC.Provision(context.Background(), usecase.DesktopRedeOptions{
+			Profile:  profile,
+			DryRun:   true,
+			Umbrella: true,
+		})
+		if rede != nil {
+			for _, applied := range rede.Applied {
+				pterm.Info.Printf("  • %s\n", applied)
+			}
+		}
 		pterm.Info.Println("Dry-run: nothing was written.")
 		return
 	}
 	if cats.Performance {
 		runDesktopTuning(profile, cats)
+	}
+	if cats.Rede {
+		runDesktopRede(profile, cats)
 		return
 	}
 	pterm.Info.Println("Plan validated. Provisioning per category lands in tasks 02-09; re-run with --dry-run to preview.")
@@ -515,6 +528,30 @@ func runDesktopTuning(profile entity.DesktopProfile, cats entity.DesktopCategori
 	}
 	if res.RebootRequired {
 		pterm.Warning.Println("Reboot required for kernel/udev/zram changes to take effect.")
+	}
+}
+
+func runDesktopRede(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	ctx := context.Background()
+	if err := executil.SudoPreflight(); err != nil {
+		pterm.Warning.Printf("Privileged network steps skipped: %v\n", err)
+		pterm.Info.Println("Run 'sudo -v && envctl run desktop' to apply chrony/sshd/ufw/storage tuning.")
+		return
+	}
+	res, err := appCtx.DesktopRedeUC.Provision(ctx, usecase.DesktopRedeOptions{
+		Profile:  profile,
+		DryRun:   false,
+		Umbrella: true,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop network provisioning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
 	}
 }
 

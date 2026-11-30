@@ -46,6 +46,7 @@ type AppContext struct {
 	ProvisionProvidersUC   *usecase.ProvisionProvidersUseCase
 	GamingTuningUC         *usecase.ProvisionGamingTuningUseCase
 	DesktopTuningUC        *usecase.ProvisionDesktopTuningUseCase
+	DesktopRedeUC          *usecase.ProvisionDesktopRedeUseCase
 	DoctorAuditUC          *usecase.DoctorAuditUseCase
 	UpdateUC               *usecase.UpdateUseCase
 	SelfUpdateUC           *usecase.SelfUpdateUseCase
@@ -129,6 +130,7 @@ func InitApp(embeddedFS fs.FS, version string) {
 		ProvisionProvidersUC: usecase.NewProvisionProvidersUseCase(manifestRepo, fsManager, envManager, pkgManagers, fileLogger),
 		GamingTuningUC:       usecase.NewProvisionGamingTuningUseCase(fsManager, fileLogger),
 		DesktopTuningUC:      usecase.NewProvisionDesktopTuningUseCase(fsManager, fileLogger),
+		DesktopRedeUC:        usecase.NewProvisionDesktopRedeUseCase(fsManager, fileLogger),
 		DoctorAuditUC:        usecase.NewDoctorAuditUseCase(manifestRepo, fsManager, envManager, gitManager, windowsTweaksMgr, pkgManagers, fileLogger, performanceInspector),
 		UpdateUC:             usecase.NewUpdateUseCase(usecase.NewRealUpdateEnv()),
 		SelfUpdateUC:         usecase.NewSelfUpdateUseCase(),

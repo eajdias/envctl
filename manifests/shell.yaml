@@ -213,6 +213,24 @@ config_files:
     strict_acl: false
     executable: true
 
+  - id: desktop_health_check
+    description: "Desktop health baseline (port of ambiente-desktop-cachyos 12-manutencao/health-check.sh, read-only; run after validation reboots)"
+    source: "configs/bin/desktop-health-check"
+    destination: "~/.local/bin/desktop-health-check"
+    strict_acl: false
+    category: "maintenance"
+    os: arch,cachyos
+    executable: true
+
+  - id: notebook_health_check
+    description: "Notebook server health baseline (port of ambiente-notebook 09-manutencao/health-check.sh, read-only MSR/units/AC checks)"
+    source: "configs/bin/notebook-health-check"
+    destination: "~/.local/bin/notebook-health-check"
+    strict_acl: false
+    category: "maintenance"
+    os: arch,cachyos
+    executable: true
+
   - id: windows_terminal_settings
     description: "Windows Terminal profile configuration (PowerShell default, WSL Ubuntu, Dark+ theme)"
     source: "configs/terminal-settings.json"

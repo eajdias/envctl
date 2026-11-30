@@ -54,6 +54,9 @@ func TestPerformanceInspectorSnapshotUsesReadOnlyFixtures(t *testing.T) {
 	writeFixture(t, filepath.Join(root, "etc/sysctl.d/99-cachyos-perf.conf"), "vm.swappiness = 20\n")
 	writeFixture(t, filepath.Join(root, "usr/local/bin/disable-bd-prochot.sh"), "#!/usr/bin/env bash\n")
 	writeFixture(t, filepath.Join(root, "sys/kernel/sched_ext/state"), "enabled\n")
+	writeFixture(t, filepath.Join(root, "proc/mounts"), "/dev/nvme0n1p2 / btrfs rw,noatime 0 0\n/dev/sda1 /mnt/games ext4 rw,noatime 0 0\n")
+	writeFixture(t, filepath.Join(root, "etc/ufw/ufw.conf"), "ENABLED=yes\n")
+	writeFixture(t, filepath.Join(root, "etc/snapper/configs/root"), "SUBVOLUME=\"/\"\n")
 
 	responses := map[string]string{
 		"findmnt": "8G tmpfs\n",
@@ -95,6 +98,15 @@ func TestPerformanceInspectorSnapshotUsesReadOnlyFixtures(t *testing.T) {
 	}
 	if snapshot.SchedExt != "enabled" {
 		t.Fatalf("snapshot sched_ext = %q, want enabled", snapshot.SchedExt)
+	}
+	if len(snapshot.Mounts) != 2 || snapshot.Mounts[1].Path != "/mnt/games" || snapshot.Mounts[1].FSType != "ext4" {
+		t.Fatalf("snapshot mounts = %#v, want / + /mnt/games", snapshot.Mounts)
+	}
+	if !snapshot.UfwEnabled {
+		t.Fatal("snapshot should detect ENABLED=yes in ufw.conf fixture")
+	}
+	if !snapshot.SnapperRoot {
+		t.Fatal("snapshot should detect the snapper root config fixture")
 	}
 }
 

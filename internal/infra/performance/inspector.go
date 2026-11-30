@@ -46,7 +46,7 @@ func (i *PerformanceInspector) Snapshot(ctx context.Context) entity.PerformanceS
 			SystemKeepFree: parseJournaldValue(journaldConfig, "SystemKeepFree="),
 		},
 		FSTRIMTimer:            i.readTimer(ctx, "fstrim.timer"),
-		Services:               i.readServices(ctx, []string{"scx_loader", "lactd", "ananicy-cpp", "power-profiles-daemon", "systemd-oomd"}),
+		Services:               i.readServices(ctx, []string{"scx_loader", "lactd", "ananicy-cpp", "power-profiles-daemon", "systemd-oomd", "sshd", "chronyd", "avahi-daemon"}),
 		MemoryKB:               readMemTotalKB(filepath.Join(i.root, "proc/meminfo")),
 		UdevSwappinessOverride: readUdevSwappinessOverride(filepath.Join(i.root, "etc/udev/rules.d/30-zram.rules")),
 		SysctlPerfConfPresent:  fileExists(filepath.Join(i.root, "etc/sysctl.d/99-cachyos-perf.conf")),
@@ -54,6 +54,9 @@ func (i *PerformanceInspector) Snapshot(ctx context.Context) entity.PerformanceS
 		TmpfsTmp:               i.readTmpMount(ctx),
 		MSR:                    i.readMSRParity(ctx),
 		SchedExt:               readTrimmed(filepath.Join(i.root, "sys/kernel/sched_ext/state")),
+		Mounts:                 readMountTable(filepath.Join(i.root, "proc/mounts")),
+		UfwEnabled:             readUfwEnabled(filepath.Join(i.root, "etc/ufw/ufw.conf")),
+		SnapperRoot:            fileExists(filepath.Join(i.root, "etc/snapper/configs/root")),
 	}
 	if i.sysctlDirs != nil {
 		snapshot.Sysctls = resolveSysctlAssignments(i.sysctlDirs, sysctlDropinPath)
@@ -312,6 +315,40 @@ func (i *PerformanceInspector) readTmpMount(ctx context.Context) string {
 		return ""
 	}
 	return fields[0] + " " + fields[1]
+}
+
+// readMountTable parses /proc/mounts into mount points. Unparseable lines
+// are skipped, never fatal: a partial table still audits what it has.
+func readMountTable(path string) []entity.MountPoint {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var mounts []entity.MountPoint
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		mounts = append(mounts, entity.MountPoint{Path: fields[1], FSType: fields[2], Opts: fields[3]})
+	}
+	return mounts
+}
+
+// readUfwEnabled reports ENABLED=yes from ufw.conf. Absent file means
+// unknown (not disabled): doctor reports INFO, never a finding.
+func readUfwEnabled(path string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "ENABLED=") && strings.TrimSpace(strings.TrimPrefix(line, "ENABLED=")) == "yes" {
+			return true
+		}
+	}
+	return false
 }
 
 // readMSRParity reports the BD-PROCHOT bit across CPUs: "par" when every

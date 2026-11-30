@@ -172,8 +172,14 @@ type BlockScheduler struct {
 	Available string
 }
 
+// MountPoint is one /proc/mounts entry the doctor reports.
+type MountPoint struct {
+	Path   string
+	FSType string
+	Opts   string
+}
+
 // LimitsSpec is the declared file-descriptor and process limit policy.
-//
 // NofileHard empty means "keep the host's own hard limit". The fleet reports
 // 524288 on Oracle and 1048576 on AWS, so a pinned hard value would lower the
 // AWS hosts.
@@ -259,6 +265,12 @@ type PerformanceSnapshot struct {
 	MSR string
 	// SchedExt is /sys/kernel/sched_ext/state ("enabled" with scx active).
 	SchedExt string
+	// Mounts is the live mount table (shape of /proc/mounts).
+	Mounts []MountPoint
+	// UfwEnabled reports /etc/ufw/ufw.conf ENABLED=yes.
+	UfwEnabled bool
+	// SnapperRoot reports the snapper root config exists.
+	SnapperRoot bool
 	// MemoryKB is MemTotal from /proc/meminfo. It is what selects the memory
 	// tier, so an audit can resolve the same tier a run would.
 	MemoryKB uint64
