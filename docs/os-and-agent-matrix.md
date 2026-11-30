@@ -72,6 +72,9 @@ antigos e CachyOS de Arch genérico. Exemplo real: `cursor-bin` é `os: arch` co
 `type: paru`, então só é tocado em Arch — em Ubuntu o gerenciador paru nem é consultado.
 O comando `run performance` é aplicado pelos perfis `run vps`/`run cachyos` (standalone continua disponível): Ubuntu 24.04+ pode instalar zram e aplicar o
 sysctl drop-in; CachyOS apenas garante `zram-generator` sem sobrescrever o tuning existente.
+O comando `run desktop --profile X --with-*` (ver `guides/cachyos-desktop.md`) é o plano adaptativo dos 3 kits
+(desktop-atual/generico, notebook-alta/baixa, windows-dev): sem flag ele só valida e relata (nunca provisiona);
+cada categoria (`games/dev/performance/media/browser/rede/emuladores/servicos`) é opt-in com `--dry-run`.
 
 ---
 

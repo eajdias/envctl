@@ -122,6 +122,52 @@ func newRunCmd() *cobra.Command {
 		},
 	})
 
+	desktopCmd := &cobra.Command{
+		Use:   "desktop",
+		Short: "Adaptive desktop profile (desktop-atual/generico/notebook-alta/notebook-baixa) with selective --with-* categories (plan only until tasks 02-09 wire provisioning)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			flags := cmd.Flags()
+			profileFlag := mustString(flags, "profile")
+			profile := entity.DefaultDesktopProfile(entity.DetectedPlatform())
+			if profileFlag != "" {
+				parsed, err := entity.ParseDesktopProfile(profileFlag)
+				if err != nil {
+					return err
+				}
+				profile = parsed
+			}
+			cats := entity.DesktopCategories{
+				Games:          mustBool(flags, "with-games"),
+				Dev:            mustBool(flags, "with-dev"),
+				Performance:    mustBool(flags, "with-performance"),
+				Media:          mustBool(flags, "with-media"),
+				Browser:        mustBool(flags, "with-browser"),
+				Rede:           mustBool(flags, "with-rede"),
+				Emuladores:     mustBool(flags, "with-emuladores"),
+				Servicos:       mustBool(flags, "with-servicos"),
+				TuningArriscad: mustBool(flags, "with-tuning-arriscado"),
+				AgentesComple:  mustBool(flags, "with-agentes-completos"),
+				DryRun:         mustBool(flags, "dry-run"),
+			}
+			PrintBanner()
+			runDesktopPlan(profile, cats)
+			return nil
+		},
+	}
+	desktopCmd.Flags().String("profile", "", "Desktop profile: desktop-atual|desktop-generico|notebook-alta|notebook-baixa|windows-dev (default: auto-safe generic)")
+	desktopCmd.Flags().Bool("with-games", false, "Include gaming category (Steam/Proton/MangoHud)")
+	desktopCmd.Flags().Bool("with-dev", false, "Include dev toolchain category (fish/mise/git)")
+	desktopCmd.Flags().Bool("with-performance", false, "Include kernel/zram/tmp/sysctl tuning category")
+	desktopCmd.Flags().Bool("with-media", false, "Include media apps category (VLC/Strawberry/Gwenview)")
+	desktopCmd.Flags().Bool("with-browser", false, "Include Brave Origin category (policies/flags)")
+	desktopCmd.Flags().Bool("with-rede", false, "Include network/storage/maintenance category")
+	desktopCmd.Flags().Bool("with-emuladores", false, "Include emulators category (AVX2-gated)")
+	desktopCmd.Flags().Bool("with-servicos", false, "Include headless server services category (notebook-only)")
+	desktopCmd.Flags().Bool("with-tuning-arriscado", false, "Include risky tuning (mitigations=off, ppfeaturemask, OC) with confirmation")
+	desktopCmd.Flags().Bool("with-agentes-completos", false, "Deploy full agent config (5 subagents + MCP) instead of minimal browse-only")
+	desktopCmd.Flags().Bool("dry-run", false, "Show the plan without applying anything")
+	cmd.AddCommand(desktopCmd)
+
 	for _, target := range runTargets {
 		cmd.AddCommand(&cobra.Command{
 			Use:   target.name,
@@ -374,6 +420,70 @@ func runCachyOSProfile() {
 	}
 
 	finishProfile("All CachyOS desktop components, gaming, performance tuning, toolchains, skills, and shell configurations have been applied.")
+}
+
+// runDesktopPlan reports the adaptive desktop plan without provisioning.
+// Tasks 02-09 wire each category behind its --with-* flag; until then the
+// command is a validated plan (never writes privileged state), so `run
+// desktop` can never regress `run cachyos` by accident.
+func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	pterm.DefaultHeader.WithFullWidth().Println("Starting Adaptive Desktop Plan (no changes applied yet)")
+	pterm.Info.Printf("Profile: %s (explicit --profile required for machine-specific tuning)\n", profile)
+	selected := []string{}
+	if cats.Games {
+		selected = append(selected, "games")
+	}
+	if cats.Dev {
+		selected = append(selected, "dev")
+	}
+	if cats.Performance {
+		selected = append(selected, "performance")
+	}
+	if cats.Media {
+		selected = append(selected, "media")
+	}
+	if cats.Browser {
+		selected = append(selected, "browser")
+	}
+	if cats.Rede {
+		selected = append(selected, "rede")
+	}
+	if cats.Emuladores {
+		selected = append(selected, "emuladores")
+	}
+	if cats.Servicos {
+		selected = append(selected, "servicos")
+	}
+	if len(selected) == 0 {
+		pterm.Info.Println("No --with-* category selected: validation only (use --dry-run to preview, add --with-dev etc. to select).")
+	} else {
+		pterm.Info.Printf("Selected categories: %s\n", joinNames(selected))
+	}
+	if cats.TuningArriscad {
+		pterm.Warning.Println("Risky tuning requested (--with-tuning-arriscado): mitigations=off, ppfeaturemask and OC stay gated behind explicit confirmation in tasks 03/09.")
+	}
+	if cats.Servicos && profile != entity.DesktopProfileNotebookBaixa && profile != entity.DesktopProfileNotebookAlta {
+		pterm.Warning.Println("Services category is notebook-only: it will skip with INFO on desktop profiles.")
+	}
+	if (cats.Games || cats.Emuladores || cats.Browser || cats.Media) && (profile == entity.DesktopProfileNotebookBaixa) {
+		pterm.Warning.Println("Games/emulators/browser/media skip with INFO on notebook-baixa (no AVX2/Vulkan/DE).")
+	}
+	if cats.DryRun {
+		pterm.Info.Println("Dry-run: nothing was written (provisioning lands in tasks 02-09).")
+		return
+	}
+	pterm.Info.Println("Plan validated. Provisioning per category lands in tasks 02-09; re-run with --dry-run to preview.")
+}
+
+func joinNames(names []string) string {
+	out := ""
+	for i, name := range names {
+		if i > 0 {
+			out += ", "
+		}
+		out += name
+	}
+	return out
 }
 
 func runProvidersProvisioning() {
