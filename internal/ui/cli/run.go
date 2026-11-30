@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"runtime"
@@ -513,9 +514,36 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 	}
 	if cats.Browser || cats.Media || cats.Dev {
 		runDesktopApps(profile, cats)
-		return
+	}
+	if cats.AgentesComple {
+		runAgentProvisioning("opencode", "OpenCode", "")
+	} else {
+		seedMinimalOpencode()
 	}
 	pterm.Info.Println("Plan validated. Provisioning per category lands in tasks 02-09; re-run with --dry-run to preview.")
+}
+
+// seedMinimalOpencode writes the zero-friction desktop template only when the
+// operator has no opencode.json yet. An existing file — complete or custom —
+// always wins: the complete flavor arrives explicitly via --with-agentes-completos.
+func seedMinimalOpencode() {
+	dest, err := appCtx.FSManager.ExpandUserPath("~/.config/opencode/opencode.json")
+	if err != nil || dest == "" {
+		return
+	}
+	if appCtx.FSManager.Exists(dest) {
+		return
+	}
+	data, err := fs.ReadFile(appCtx.EmbeddedFS, "configs/opencode.desktop-min.json")
+	if err != nil {
+		pterm.Warning.Printf("Minimal opencode template unavailable: %v\n", err)
+		return
+	}
+	if _, err := appCtx.FSManager.WriteWithBackup(dest, data, 0o644); err != nil {
+		pterm.Warning.Printf("Cannot seed minimal opencode.json: %v\n", err)
+		return
+	}
+	pterm.Success.Println("Seeded minimal opencode.json (zero-friction desktop; --with-agentes-completos upgrades to the full config)")
 }
 
 func runDesktopTuning(profile entity.DesktopProfile, cats entity.DesktopCategories) {

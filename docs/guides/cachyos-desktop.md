@@ -24,3 +24,15 @@ categoria; a Task 01 entrega só o plano validado, sem provisionar).
 envctl run desktop --profile desktop-atual --dry-run
 envctl run desktop --profile notebook-baixa --with-dev --with-rede --dry-run
 ```
+
+## Agentes (Task 07)
+
+Default zero-fricção: `run desktop` semeia `configs/opencode.desktop-min.json`
+(formatter, watcher.ignore, commands commit/review em PT como objeto com
+`template`, `experimental.todo`, só MCP `browse`) **apenas se** `~/.config/opencode/opencode.json`
+não existir; arquivo existente nunca é tocado. `--with-agentes-completos`
+provisiona a config completa (5 subagentes + MCP exa/brave + secrets) via
+`run opencode`. `~/Dev/AGENTS.md` (contexto da máquina: discos, toolchain,
+Proton, regra /tmp) é seed via `run shell`. `mise use -g node@26` continua
+manual: o provider do envctl é dono do pin `node@24` e `update` nunca move
+runtime sem ordem explícita.
