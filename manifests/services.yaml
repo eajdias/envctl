@@ -1,0 +1,103 @@
+# services.yaml - Headless notebook services (fase 1 do note-server, 19/11/2026).
+# Provisioned by `envctl run services` or `run desktop --profile notebook-baixa
+# --with-servicos`; audited by the doctor services section. Notebook-only:
+# units run as noteserver/ntfy with /dados mounts and tailnet-only firewall.
+# Zero secrets: tokens/admins are created on first run (WebUI/API), never here.
+version: "1.0"
+
+services:
+  - id: ntfy
+    name: ntfy push server (GitHub binary, checksum-verified)
+    unit: ntfy.service
+    memory_max: 150M
+    user: ntfy
+    port: 8888
+    data_dir: /var/lib/ntfy
+    install: github
+    repo: binwiederhier/ntfy
+    version: v2.38.1
+    asset: ntfy_2.38.1_linux_amd64.tar.gz
+    binary: ntfy
+    category: services
+
+  - id: nginx
+    name: nginx static hub (IT-Tools + AriaNg + Dashy on :8080; stock :80 pinned to loopback)
+    unit: nginx.service
+    memory_max: 100M
+    user: root
+    port: 8080
+    data_dir: /srv/www
+    install: pacman
+    package: nginx
+    category: services
+
+  - id: aria2
+    name: Aria2 RPC downloader (token in /root/token-aria2.txt, session in /var/lib/aria2)
+    unit: aria2.service
+    memory_max: 150M
+    user: noteserver
+    port: 6800
+    data_dir: /var/lib/aria2
+    install: pacman
+    package: aria2
+    category: services
+
+  - id: qbittorrent-nox
+    name: qBittorrent-nox WebUI (ratio 0 = pause after download, set via WebUI/API on first run)
+    unit: qbittorrent-nox.service
+    memory_max: 400M
+    user: noteserver
+    port: 8090
+    data_dir: /dados/downloads
+    install: pacman
+    package: qbittorrent-nox
+    category: services
+
+  - id: filebrowser
+    name: FileBrowser Quantum (GitHub binary; admin/port/root configured on first run via WebUI/CLI)
+    unit: filebrowser.service
+    memory_max: 300M
+    user: noteserver
+    port: 8091
+    data_dir: /var/lib/filebrowser-quantum
+    install: github-api
+    repo: gtsteffaniak/filebrowser
+    version: v2.0.2-stable
+    binary: filebrowser-quantum
+    category: services
+
+  - id: uptime-kuma
+    name: Uptime Kuma (git tag + Node via mise; admin created on first WebUI visit)
+    unit: uptime-kuma.service
+    memory_max: 450M
+    user: noteserver
+    port: 3001
+    data_dir: /var/lib/uptime-kuma
+    install: git-node
+    repo: https://github.com/louislam/uptime-kuma.git
+    version: v2.5.12
+    category: services
+
+  - id: n8n
+    name: n8n automation (npm global in the service user's mise Node; owner via API on first run)
+    unit: n8n.service
+    memory_max: 1G
+    user: noteserver
+    port: 5678
+    data_dir: /var/lib/n8n
+    install: npm-global
+    repo: n8n
+    version: 2.35.7
+    category: services
+
+  - id: changedetection
+    name: changedetection.io (pip venv; API key + IANA-private flag on first run)
+    unit: changedetection.service
+    memory_max: 400M
+    user: noteserver
+    port: 5000
+    data_dir: /var/lib/changedetection
+    install: venv
+    repo: changedetection.io
+    version: 0.70.4
+    category: services

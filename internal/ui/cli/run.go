@@ -169,6 +169,45 @@ func newRunCmd() *cobra.Command {
 	desktopCmd.Flags().Bool("dry-run", false, "Show the plan without applying anything")
 	cmd.AddCommand(desktopCmd)
 
+	servicesCmd := &cobra.Command{
+		Use:   "services",
+		Short: "Provision notebook headless services (ntfy/nginx/aria2/qbit/filebrowser/kuma/n8n/changedetection; notebook-only)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			flags := cmd.Flags()
+			profile := entity.DesktopProfileNotebookBaixa
+			if profileFlag := mustString(flags, "profile"); profileFlag != "" {
+				parsed, err := entity.ParseDesktopProfile(profileFlag)
+				if err != nil {
+					return err
+				}
+				profile = parsed
+			}
+			dryRun := mustBool(flags, "dry-run")
+			PrintBanner()
+			if err := executil.SudoPreflight(); err != nil && !dryRun {
+				pterm.Warning.Printf("Privileged services steps skipped: %v\n", err)
+				pterm.Info.Println("Run 'sudo -v && envctl run services' to install units and configs.")
+				return nil
+			}
+			res, err := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
+				Profile: profile,
+				DryRun:  dryRun,
+			})
+			if err != nil {
+				return err
+			}
+			for _, applied := range res.Applied {
+				pterm.Success.Printf("  • %s\n", applied)
+			}
+			for _, skipped := range res.Skipped {
+				pterm.Info.Printf("  • (skip) %s\n", skipped)
+			}
+			return nil
+		},
+	}
+	servicesCmd.Flags().String("profile", "", "Notebook profile: notebook-baixa|notebook-alta (default: notebook-baixa; other profiles refuse with INFO)")
+	servicesCmd.Flags().Bool("dry-run", false, "Show the plan without applying anything")
+	cmd.AddCommand(servicesCmd)
 	for _, target := range runTargets {
 		cmd.AddCommand(&cobra.Command{
 			Use:   target.name,
@@ -503,6 +542,17 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 				pterm.Info.Printf("  • %s\n", applied)
 			}
 		}
+		if cats.Servicos {
+			svcs, _ := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
+				Profile: profile,
+				DryRun:  true,
+			})
+			if svcs != nil {
+				for _, applied := range svcs.Applied {
+					pterm.Info.Printf("  • %s\n", applied)
+				}
+			}
+		}
 		pterm.Info.Println("Dry-run: nothing was written.")
 		return
 	}
@@ -514,6 +564,10 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 	}
 	if cats.Browser || cats.Media || cats.Dev {
 		runDesktopApps(profile, cats)
+	}
+	if cats.Servicos {
+		runDesktopServices(profile, cats)
+		return
 	}
 	if cats.AgentesComple {
 		runAgentProvisioning("opencode", "OpenCode", "")
@@ -571,6 +625,29 @@ func runDesktopTuning(profile entity.DesktopProfile, cats entity.DesktopCategori
 	}
 	if res.RebootRequired {
 		pterm.Warning.Println("Reboot required for kernel/udev/zram changes to take effect.")
+	}
+}
+
+func runDesktopServices(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	ctx := context.Background()
+	if err := executil.SudoPreflight(); err != nil && !cats.DryRun {
+		pterm.Warning.Printf("Privileged services steps skipped: %v\n", err)
+		pterm.Info.Println("Run 'sudo -v && envctl run desktop --with-servicos' to install units and configs.")
+		return
+	}
+	res, err := appCtx.DesktopServicesUC.Provision(ctx, usecase.DesktopServicesOptions{
+		Profile: profile,
+		DryRun:  cats.DryRun,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop services provisioning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
 	}
 }
 

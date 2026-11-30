@@ -131,6 +131,28 @@ type Skill struct {
 	Files       []string `yaml:"files,omitempty"`
 }
 
+// ServiceSpec declares one headless notebook service. Install describes how
+// the runtime arrives: pacman (repo), aur (paru), github (pinned asset +
+// checksums.txt verification), github-api (asset resolved via releases API,
+// manual fallback), git-node (git tag + Node via mise), npm-global (pinned
+// npm version in the service user's mise Node), venv (pip venv).
+type ServiceSpec struct {
+	ID        string `yaml:"id"`
+	Name      string `yaml:"name"`
+	Unit      string `yaml:"unit"`
+	MemoryMax string `yaml:"memory_max"`
+	User      string `yaml:"user"`
+	Port      int    `yaml:"port"`
+	DataDir   string `yaml:"data_dir"`
+	Install   string `yaml:"install"`
+	Repo      string `yaml:"repo,omitempty"`
+	Version   string `yaml:"version,omitempty"`
+	Asset     string `yaml:"asset,omitempty"`
+	Binary    string `yaml:"binary,omitempty"`
+	Package   string `yaml:"package,omitempty"`
+	Category  string `yaml:"category"`
+}
+
 // AppliesToOS reports whether the skill belongs on goos. An empty OS means the
 // skill is portable and is deployed everywhere; a scoped skill is skipped (and
 // pruned) on every other platform, so it never pollutes that machine's
