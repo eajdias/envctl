@@ -315,15 +315,6 @@ config_files:
     os: arch,cachyos
     merge: script_sections
 
-  - id: dev_machine_context
-    description: "Machine context for agents (~/Dev/AGENTS.md: disks, toolchain, pnpm, commits, /tmp rule; seed only)"
-    source: "configs/Dev-AGENTS.md"
-    destination: "~/Dev/AGENTS.md"
-    strict_acl: false
-    category: "opencode"
-    os: arch,cachyos,debian,ubuntu
-    seed_if_missing: true
-
 directories:
   - path: "~/Documents/SSH-keys"
     strict_acl: true

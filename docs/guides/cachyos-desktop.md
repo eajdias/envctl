@@ -33,8 +33,8 @@ Default zero-fricção: `run desktop` semeia `configs/opencode.desktop-min.json`
 não existir; arquivo existente nunca é tocado. `--with-agentes-completos`
 provisiona a config completa (subagentes + plugins) via `run opencode` — os
 demais MCPs foram descontinuados e saíram dos templates em 30/11/2026.
-`~/Dev/AGENTS.md` (contexto da máquina: discos, toolchain, Proton, regra /tmp)
-é seed via `run shell`.
+`~/Dev/AGENTS.md` é pessoal desta máquina (contexto local: discos,
+toolchain, Proton, regra /tmp) — o envctl não o provisiona nem audita.
 
 ## Runtimes no Arch (decisão 30/11/2026)
 

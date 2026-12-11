@@ -32,6 +32,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   roda build/vet/test/lint direto) com o CI como gate autoritativo;
   um `.envctl/verify.sh` de projeto é executado diretamente, sem
   runner universal. Ver ADR 0010 e `docs/verification.md`.
+- **Contexto pessoal de máquina fora do envctl:** entrada
+  `dev_machine_context` do `shell.yaml` e o template
+  `configs/Dev-AGENTS.md` removidos — `~/Dev/AGENTS.md` é contexto
+  pessoal deste ambiente, não material de provisionamento; o envctl
+  não o semeia mais nem o audita.
 
 ### Added
 
