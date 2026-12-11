@@ -13,6 +13,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.2.0](https://github.com/eajdias/envctl/compare/v2.1.5...v2.2.0) (2026-12-11)
+
 ### Changed
 
 - **Doctor não exige binário deployado em execução de fonte:** os
@@ -28,6 +30,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   doctor verifica `vainfo` reportando `radeonsi` (espelha o check
   RADV/`vulkaninfo` existente) — a verificação que a wiki do Arch
   prescreve para hardware video decode em Polaris.
+
+### Fixed
+
+- **Bootstrap resolve o `uv` via PATH:** no Arch o uv é do pacman
+  (`/usr/bin/uv`), não o `~/.local/bin/uv` do instalador oficial —
+  os passos de Python latest e `ruff` falhavam com exit 127 quando
+  a cópia local não existia. Os scripts agora prependem
+  `~/.local/bin` ao PATH e chamam `uv` bare.
+- **Panic no fallback de diretórios restritos (Windows):** os
+  índices `[4]`/`[5]` sobre uma slice de 5 entradas derrubavam o
+  `run shell` no Windows quando o manifesto vinha vazio; corrigido
+  para `[3]`/`[4]`. Os hints do doctor (`bootstrap.ps1`,
+  `-o envctl.exe`) agora só aparecem no Windows (GOOS-aware).
 
 ### Removed
 
