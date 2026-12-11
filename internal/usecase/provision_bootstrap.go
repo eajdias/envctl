@@ -444,6 +444,15 @@ test -n "$VER"
 		}
 	}
 
+	// 7c. browse MCP server - the only MCP the shipped templates provision
+	// (configs/opencode.json and opencode.desktop-min.json both call
+	// `browse mcp`). npm global @opencode/browse into ~/.local/bin so the
+	// templates resolve on a fresh machine. uc.step skips when present.
+	uc.step(ctx, result, "browse", "browse MCP server",
+		`set -e
+npm install -g --prefix "$HOME/.local" @opencode/browse
+"$HOME/.local/bin/browse" --version`)
+
 	// 8. ruff - installed via uv (user-local tool).
 	if uc.hasTool(ctx, "uv") && !uc.hasTool(ctx, "ruff") {
 		uc.logger.Info("LinuxBootstrap: installing ruff via uv")

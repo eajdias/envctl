@@ -178,7 +178,7 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 					addDiag(entity.Warn(
 						"Environment",
 						"PATH (mise shims)",
-						"mise shims dir is not on PATH — mise-managed binaries (ssh-manager, prettier, LSP servers) do not resolve by bare name",
+						"mise shims dir is not on PATH — mise-managed binaries (node, pnpm, prettier, LSP servers) do not resolve by bare name",
 						"run 'envctl run shell' to prepend the mise shims dir to the user PATH",
 					))
 				}

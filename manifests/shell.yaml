@@ -314,7 +314,7 @@ config_files:
     seed_if_missing: true
 
   - id: fish_kit_block
-    description: "fish kit layer (EDITOR/fzf/abbrs/es+dl, mise activate; merged over the distro cachyos-config source line, never overwritten)"
+    description: "fish kit layer (EDITOR/fzf/abbrs/es+dl/medir-banda; merged over the distro cachyos-config source line, never overwritten)"
     source: "configs/fish-kit-block.fish"
     destination: "~/.config/fish/config.fish"
     strict_acl: false
@@ -335,9 +335,6 @@ directories:
   - path: "~/Documents/SSH-keys"
     strict_acl: true
     description: "Restricted directory for VPS and server SSH private keys"
-  - path: "~/.ssh-manager"
-    strict_acl: true
-    description: "Restricted directory for SSH Manager state and configs"
   - path: "~/.ssh"
     strict_acl: true
     description: "Standard user SSH configuration directory"
@@ -357,7 +354,7 @@ directories:
     category: "opencode"
   - path: "~/.config/opencode/secrets"
     strict_acl: true
-    description: "OpenCode local secrets (context7.key etc. — NEVER versioned)"
+    description: "OpenCode local secrets (local secrets only — NEVER versioned)"
     category: "opencode"
   - path: "~/.config/opencode/extras"
     strict_acl: false

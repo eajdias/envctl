@@ -24,14 +24,11 @@
 
 ## Controle e streaming
 
-- `emu-wrap`: L3+R3 por 0,6s mata qualquer emulador travado em fullscreen
-  (onde teclado/mouse não alcançam). Confirms off, fullscreen default.
 - RetroAchievements: login configurado nos emuladores que suportam.
 - Overlay e limit de FPS: gamescope/mangohud/goverlay.
 - GPU AMD: sem daemon de controle — OverDrive via `ppfeaturemask` (gate
   arriscado) + mclk manual testado; freezes longos com suspeita de hardware
   se investigam com `vulkaninfo`/journal antes de culpar software.
-- Boosteroid (assinatura): streaming de AAA que o host não roda.
 
 ## Saves
 

@@ -22,7 +22,7 @@
 - **Regra de ouro do catálogo:** carregue `code-playbooks` e leia `references/<tema>.md` antes de seguir convenção de stack.
 - **PowerShell:** em comandos complexos ou com múltiplas aspas/interpolações, crie um script temporário em `C:\temp` (ex.: `C:\temp\script.ps1`) e execute-o em vez de concatenar em linha única.
 - **Zero tolerância a WARNING/ERROR:** corrija no mesmo turno, inclusive pré-existente — falha pré-existente não é desculpa; o que não pôde ser corrigido mantém a tarefa **não concluída** (reporte o bloqueio). Se uma falha/WARNING pré-existente ou externa persistir após 3 tentativas atômicas sem solução direta, interrompa a execução, apresente a evidência e solicite orientação ao usuário. Ao fechar TODOs, reconcilie a lista e RE-EXECUTE a verificação.
-- Nunca hardcode segredos. ACLs restritas em `~/Documents/SSH-keys`, `~/.ssh-manager`, `~/.ssh`.
+- Nunca hardcode segredos. ACLs restritas em `~/Documents/SSH-keys`, `~/.ssh`.
 - Delegue o trabalho barulhento (varredura ampla, output volumoso) para preservar o contexto; o critério completo está na skill `subagent-routing`.
 - **Ambiguidade alta** (o alvo, o escopo ou o critério de pronto não estão claros)? **Pergunte antes de agir** — a skill `clarify-before-acting` mede isso de 0 a 100. Melhor perguntar a mais do que executar errado e ter que desfazer.
 
@@ -31,7 +31,7 @@
 - **Config:** `~/.config/opencode/opencode.json` (padrão único, JSON — `opencode.jsonc`/`tui.json` são removidos pelo provisioning). **Regras:** `~/.config/opencode/AGENTS.md` (este arquivo), auto-carregado. **Config não é hot-reload:** reinicie o opencode e valide com `opencode debug config`.
 - **Agentes:** `review` (primary explícito), `plan` (primary built-in) e 5 subagents dispatchable read-only: `planner` (pesquisa/plano volumoso), `reviewer` (segundo parecer com severidades), `verifier` (gate com evidência real), `docs-writer` (doc contra manifesto/código), `memory-keeper` (lições/patterns no fecho). `review` no Tab para revisar na mão, `reviewer` despachado pelo coordenador. Detalhe em REFERENCE.md.
 - **Plugins:** `opencode-goal-plugin` (dcp + ponytail removidos em 2026-09-19: quebram no opencode v2, ver REFERENCE.md). Detalhe em REFERENCE.md.
-- **MCP (habilitados por default — use-os):** `context7` para documentação atual de lib/framework/API (use **sempre** que precisar, antes de escrever código); busca web em **`exa` → `brave` (fallback, `disabled` por default — habilite com `/mcp`) → `websearch` nativo** (a nativa só se exa/brave falharem — depende de provider próprio/plano pago; chaves via `{file:~/.config/opencode/secrets/*.key}` — `{env:...}` não chega ao filho MCP); `ssh-manager` + `chrome-devtools` (`disabled: true` — habilite com `/mcp`); automação determinística via `pw` no shell (wrapper versionado de `playwright-cli`, `code-playbooks/references/web-automation.md`). Remoto via CLI `ssh-manager` + `code-playbooks/references/infra.md`.
+- **MCP:** único provisionado: `browse` (local, `browse mcp` - browser real via extensão). Busca web usa `websearch`/`webfetch` nativos; automação determinística via `pw` no shell (wrapper versionado de `playwright-cli`, `code-playbooks/references/web-automation.md`). Remoto via `ssh` + `~/.ssh/config` (ver `code-playbooks/references/infra.md`).
 - **Skills:** carregadas **sob demanda** — o catálogo (nome + descrição) já vem no prompt e o corpo só é lido quando a tarefa casa ou você invoca `/<skill>`. Para escolher entre elas, veja `~/.config/opencode/SKILL-INDEX.md`; não leia por padrão. **Proactive:** Se a descrição de uma skill casar com a tarefa, carregue-a com a tool `skill` antes de agir; o índice é apenas para desempate.
 - **Memória:** no início de toda tarefa carregue `agent-memory` e leia projeto → global (1x por invocação); ao errar, ser corrigido ou descobrir padrão reutilizável, grave lição/pattern na hora classificando antes: ver `code-playbooks/references/skill-authoring.md`; ao fechar, revise e pode duplicados. Mantenha o `agent-memory` estritamente enxuto, registrando apenas decisões arquiteturais cruciais ou padrões não óbvios descobertos. Mecânica (paths, promoção a skill) em REFERENCE.md.
 
@@ -46,8 +46,8 @@
 - **Qual skill para qual situação:** `~/.config/opencode/SKILL-INDEX.md`
 - **Operação do OpenCode** (plugins, DCP, agentes, memória, VPS, snippets): `~/.config/opencode/REFERENCE.md`
 - **Skills instaladas:** `~/.config/opencode/skills/<nome>/SKILL.md`
-- **Servidores SSH / chaves:** `~/.config/opencode/extras/ssh_servers.md` e `~/.ssh-manager/.env` (inventário local por máquina — NUNCA versionar)
-- **Ambiente:** provisionado pelo envctl. Para auditar: `envctl doctor` (0 WARN/0 ERROR = saudável). Para alterar ou provisionar: skill `envctl`.
+- **Servidores SSH / chaves:** `~/.ssh/config` (inventário local por máquina — NUNCA versionar)
+- **Ambiente:** provisionado pelo envctl. Para auditar: `envctl doctor` (0 WARN/0 ERROR = saudável). Para alterar ou provisionar: repo `envctl` (`envctl run ...`).
 <!-- envctl:managed:end -->
 <!-- envctl:user:start -->
 <!-- envctl:user:end -->

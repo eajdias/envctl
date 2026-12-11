@@ -25,11 +25,11 @@ var gamingKernelParams = []string{"transparent_hugepage=madvise", "pcie_aspm.pol
 // context, never a warning.
 var gamingAMDKernelParams = []string{"amdgpu.ppfeaturemask=0xffffffff"}
 
-// gamingPanicParams are the panic-stability parameters the managed
-// workstation uses (oops=panic turns an oops into a panic instead of killing
-// the process; panic=10 bounds the reboot loop). They are a deliberate
-// stability choice, not a performance prerequisite, so their absence is
-// reported as informational and never as a warning.
+// gamingPanicParams are OPTIONAL panic-stability parameters (oops=panic
+// turns an oops into a panic instead of killing the process; panic=10
+// bounds the reboot loop). The managed workstation does NOT run them and
+// gaming provisioning does not add them; the doctor reports their absence
+// as informational context only, never as a warning.
 
 var gamingPanicParams = []string{"oops=panic", "panic=10"}
 

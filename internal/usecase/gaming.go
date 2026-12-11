@@ -289,8 +289,10 @@ func (uc *ProvisionGamingTuningUseCase) provisionKernelCmdline(ctx context.Conte
 	if err != nil {
 		return fmt.Errorf("cannot read %s: %w", limineDefault, err)
 	}
+	// Panic-stability params (gamingPanicParams) are deliberately NOT
+	// provisioned here: the managed workstation does not run them; the
+	// doctor only reports their absence as optional context.
 	wanted := append([]string{}, gamingKernelParams...)
-	wanted = append(wanted, gamingPanicParams...)
 	merged := applyLimineCmdline(data, wanted)
 	if string(merged) == string(data) {
 		uc.logger.Info("kernel cmdline already carries the wanted parameters")

@@ -67,7 +67,7 @@ services:
     category: services
 
   - id: uptime-kuma
-    name: Uptime Kuma (git tag + Node via mise; admin created on first WebUI visit)
+    name: Uptime Kuma (git tag + Node via pacman/mise; admin created on first WebUI visit)
     unit: uptime-kuma.service
     memory_max: 450M
     user: noteserver
@@ -79,7 +79,7 @@ services:
     category: services
 
   - id: n8n
-    name: n8n automation (npm global in the service user's mise Node; owner via API on first run)
+    name: n8n automation (npm global in the service user's Node (pacman/mise); owner via API on first run)
     unit: n8n.service
     memory_max: 1G
     user: noteserver

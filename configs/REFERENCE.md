@@ -29,7 +29,7 @@ DCP removido em 2026-09-22 (plugin V1 quebra o boot do v2; `dcp.jsonc` era confi
 Definidos no `opencode.json` — **não** existe mais `~/.config/opencode/agents/` (o provisioning remove o diretório; um `.md` lá sobrescreveria o JSON silenciosamente).
 
 - **`review`** (primary): revisão read-only — bash granular read-only para evidências, `edit` negado, `subagent: allow`. Severidades BLOCKER/MAJOR/MINOR/NIT (nit só se pedido), evidência obrigatória `file:line`, YAGNI check contra callers reais, veredito APPROVE/REQUEST-CHANGES.
-- **`plan`** (built-in + 1 regra: `edit spec-agent/** allow` por merge — efetivo primary; **não** dispatchável via tool de subagente): planejamento read-only interativo; escrita em `spec-agent/` na raiz do projeto — arquivo único `YYYY-MM-DD-<feature>.md`, ou subpasta `YYYY-MM-DD-<slug>/` com `index.md` + uma task por arquivo quando o plano tem 4+ tasks (convenção do envctl — nada de pastas da skill upstream); carrega `writing-plans`, `agent-memory` e context7.
+- **`plan`** (built-in + 1 regra: `edit spec-agent/** allow` por merge — efetivo primary; **não** dispatchável via tool de subagente): planejamento read-only interativo; escrita em `spec-agent/` na raiz do projeto — arquivo único `YYYY-MM-DD-<feature>.md`, ou subpasta `YYYY-MM-DD-<slug>/` com `index.md` + uma task por arquivo quando o plano tem 4+ tasks (convenção do envctl — nada de pastas da skill upstream); carrega `writing-plans` e `agent-memory`.
 - **`planner`** (`mode: subagent`): variante **dispatchável** do planejamento, para isolar pesquisa/plano volumoso sem gastar contexto do coordenador. Mesmo boundary read-only (`edit` negado fora de `spec-agent/**`, sem subagentes aninhados), retorna só caminho do plano + resumo/risks/rollback/verificação. Regra de ouro: execução é **inline** por padrão; `planner` só quando o contexto bruto é volumoso e o retorno é compactável.
 - **`reviewer`** (`mode: subagent`): o `review` **dispatchável**. Como `review` é primary, ele não aparece no catálogo de subagentes — este é o par do `\"Use the reviewer subagent to review my current changes\"`. Mesmo contrato de severidades e veredito, `edit`/`subagent` negados, bash read-only..
 - **`verifier`** (`mode: subagent`): roda o gate (`envctl-verify --git-push`, `go build/vet/test`, `golangci-lint`) e devolve **saída real**. Proibido consertar código, afrouxar threshold, pular teste ou adicionar ignore para fazer o gate passar; check que não rodou é reportado NOT RUN, nunca como pass. Fecha com `GATE GREEN | GATE RED | GATE NOT RUN`.
@@ -76,9 +76,9 @@ Skill `agent-memory`:
 ## Ferramentas e padrões
 
 - **Acesso a tools das skills:** `Bash(*)`, `Read`, `Write`, `Edit`, `Glob`, `Grep`.
-- **Serviços:** systemd (`systemctl status <svc>`, `journalctl -u <svc> --no-pager -n 50`, `sudo systemctl restart <svc>`); Docker (`docker ps -a`, `docker logs --tail 50 <ctr>`, `docker restart <ctr>`); PM2 (`pm2 list`, `pm2 logs <id> --lines 50`, `pm2 restart <id>`).
+- **Serviços:** systemd (`systemctl status <svc>`, `journalctl -u <svc> --no-pager -n 50`, `sudo systemctl restart <svc>`); Docker (`docker ps -a`, `docker logs --tail 50 <ctr>`, `docker restart <ctr>`).
 - **Privilegiado (Linux, non-root com sudo sem senha):** `sudo -n apt-get update`, `sudo -n systemctl restart nginx`.
-- **SSH em outra VPS:** `ssh <host> "uptime && df -h /"`; fallback por CLI: `ssh-manager exec <server> "..."`.
+- **SSH em outra VPS:** `ssh <host> "uptime && df -h /"`.
 - **Docker:** `docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}"` e `docker exec -it <container> /bin/sh`. No Windows roda nativamente do PowerShell, sem workaround de conversão de caminho.
 
 ## TUI (cli.json — fora do envctl)

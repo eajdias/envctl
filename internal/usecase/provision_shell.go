@@ -161,7 +161,6 @@ func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...stri
 	if dirsErr != nil || len(dirs) == 0 {
 		dirs = []entity.RestrictedDir{
 			{Path: "~/Documents/SSH-keys", StrictACL: true, Description: "Restricted directory for VPS and server SSH private keys"},
-			{Path: "~/.ssh-manager", StrictACL: true, Description: "Restricted directory for SSH Manager state and configs"},
 			{Path: "~/.ssh", StrictACL: true, Description: "Standard user SSH configuration directory"},
 			{Path: "~/.config/opencode/skills", Description: "OpenCode agent skills directory"},
 			{Path: "~/projetos/git-privado", Description: "Directory for private git projects"},

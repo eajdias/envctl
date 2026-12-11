@@ -125,7 +125,7 @@ func newRunCmd() *cobra.Command {
 
 	desktopCmd := &cobra.Command{
 		Use:   "desktop",
-		Short: "Adaptive desktop profile (desktop-atual/generico/notebook-alta/notebook-baixa) with selective --with-* categories (plan only until tasks 02-09 wire provisioning)",
+		Short: "Adaptive desktop profile (desktop-atual/generico/notebook-alta/notebook-baixa) with selective --with-* categories (no category = validation only; --dry-run previews)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			flags := cmd.Flags()
 			profileFlag := mustString(flags, "profile")
@@ -157,9 +157,9 @@ func newRunCmd() *cobra.Command {
 	}
 	desktopCmd.Flags().String("profile", "", "Desktop profile: desktop-atual|desktop-generico|notebook-alta|notebook-baixa|windows-dev (default: auto-safe generic)")
 	desktopCmd.Flags().Bool("with-games", false, "Include gaming category (Steam/Proton/MangoHud)")
-	desktopCmd.Flags().Bool("with-dev", false, "Include dev toolchain category (fish/mise/git)")
+	desktopCmd.Flags().Bool("with-dev", false, "Include dev toolchain category (fish/git/pacman runtimes)")
 	desktopCmd.Flags().Bool("with-performance", false, "Include kernel/zram/tmp/sysctl tuning category")
-	desktopCmd.Flags().Bool("with-media", false, "Include media apps category (VLC/Strawberry/Gwenview)")
+	desktopCmd.Flags().Bool("with-media", false, "Include media apps category (VLC/Gwenview)")
 	desktopCmd.Flags().Bool("with-browser", false, "Include Brave Origin category (policies/flags)")
 	desktopCmd.Flags().Bool("with-rede", false, "Include network/storage/maintenance category")
 	desktopCmd.Flags().Bool("with-emuladores", false, "Include emulators category (AVX2-gated)")
@@ -500,7 +500,7 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 		pterm.Info.Printf("Selected categories: %s\n", joinNames(selected))
 	}
 	if cats.TuningArriscad {
-		pterm.Warning.Println("Risky tuning requested (--with-tuning-arriscado): mitigations=off, ppfeaturemask and OC stay gated behind explicit confirmation in tasks 03/09.")
+		pterm.Warning.Println("Risky tuning requested (--with-tuning-arriscado): mitigations=off, ppfeaturemask and OC stay gated behind explicit confirmation.")
 	}
 	if cats.Servicos && profile != entity.DesktopProfileNotebookBaixa && profile != entity.DesktopProfileNotebookAlta {
 		pterm.Warning.Println("Services category is notebook-only: it will skip with INFO on desktop profiles.")

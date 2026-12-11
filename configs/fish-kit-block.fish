@@ -11,9 +11,6 @@ if status is-interactive
     set -gx FZF_DEFAULT_COMMAND 'fd --type f --hidden --exclude .git'
     set -gx FZF_DEFAULT_OPTS '--height 40% --layout=reverse --border'
     fish_add_path ~/.local/bin ~/go/bin ~/.local/share/pnpm/bin
-    if command -q mise
-        mise activate fish | source
-    end
     abbr -a -- ll 'ls -lh'
     abbr -a -- la 'ls -lah'
     abbr -a -- df 'df -h'
@@ -25,6 +22,9 @@ if status is-interactive
         argparse 'c/connections=' 'o/outdir=' -- $argv; or return
         set -q _flag_connections; or set _flag_connections 8
         aria2c -x$_flag_connections -s$_flag_connections -k1M -c $argv
+    end
+    function medir-banda --description "mede throughput de URL"
+        python3 -c "import time,urllib.request,sys;u=sys.argv[1];t=time.time();n=0;f=urllib.request.urlopen(u);print('baixando...');[exec('n:=n+len(c)') for c in iter(lambda:f.read(1024*1024),b'')];d=time.time()-t;print(f'{n/1048576:.1f} MB em {d:.1f}s = {n/1048576/d/125*100:.1f}% de 1Gbps')" $argv
     end
 end
 # envctl:managed:end
