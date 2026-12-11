@@ -3,7 +3,7 @@
 > **Cross-Platform Environment Provisioner & Autonomous State Replicator**  
 > Provisionador determinístico, idempotente e auditável em **Go** para replicação 1:1 de ambientes de desenvolvimento e servidores.
 
-O projeto evoluiu de um script inicial de prototipagem focado exclusivamente em Windows 11 (`win11-new`) para um **ecossistema de provisionamento declarativo e orquestrador de subagentes autônomos multiplataforma em Go (`envctl`)**, cobrindo estações de trabalho e servidores remotos (Windows 11 PRO e Ubuntu / Debian Linux na AWS e Oracle Cloud).  Ele transforma qualquer VPS remota em um trabalhador autônomo de IA, com OpenCode/CommandCode e as mesmas skills do ambiente local.
+O projeto evoluiu de um script inicial de prototipagem focado exclusivamente em Windows 11 (`win11-new`) para um **ecossistema de provisionamento declarativo e orquestrador de subagentes autônomos multiplataforma em Go (`envctl`)**, cobrindo estações de trabalho e servidores remotos (Windows 11 PRO e Ubuntu / Debian Linux na AWS e Oracle Cloud).  Ele transforma qualquer VPS remota em um trabalhador autônomo de IA, com OpenCode e as mesmas skills do ambiente local.
 
 ---
 
@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | 
 
 - **Shell & Utilitários de Alta Performance**: PowerShell 7 (primário) + WSL Ubuntu (secundário) com `ripgrep`, `fd`, `fzf`, `bat`, `delta`, `tree`, `yq`, `jq`, `rsync`.
 - **Toolchains Completas**: Node.js LTS (via mise), Python 3.14 (`uv` + `ruff`), Go (`golangci-lint` incluso), Docker CLI, Cursor IDE (Windows/Arch).
-- **Ecossistema OpenCode & CommandCode com 14 Skills**: `opencode.json`, plugins e **14 skills curadas** — só entra no catálogo o que o modelo não faria sozinho; o conhecimento por stack/tool fica em `code-playbooks/references/`. Suporte equivalente a **CommandCode** (agente `code-reviewer`, MCPs, configs) — diferenças de plataforma documentadas na [tabela de paridade](docs/skills.md).
+- **Ecossistema OpenCode com 10 Skills**: `opencode.json`, plugins e **10 skills curadas** — só entra no catálogo o que o modelo não faria sozinho; o conhecimento por stack/tool fica em `code-playbooks/references/`.
 - **Automação Web em Dois Trilhos**: MCP `chrome-devtools` para o interativo (2FA manual, inspeção ao vivo, opt-in por sessão) + `pw` (wrapper versionado de `playwright-cli`, via npm) para automação determinística e token-efficient no shell, sem travar o agente — cada um com seu próprio build de browser, sem conflito com o navegador do usuário.
 - **Temp Hygiene & Cleanup Subsystem**: Gerenciamento de diretórios temporários (`C:\temp`, `/temp`), rotação de logs e limpeza de cache/DB/tool-output do OpenCode via `envctl run cleanup`.
 - **CI como gate**: não há verificador local universal — rode os comandos do próprio projeto (`build/vet/test`, script `lint` declarado) e deixe o CI ser a autoridade. Nada é plugado em hooks globais (eles interferiam nos hooks dos outros repositórios). Veja [docs/verification.md](docs/verification.md).
@@ -62,8 +62,7 @@ envctl run windows      # Workstation Windows 11: tweaks + debloat + tudo
 envctl run vps          # Servidor Ubuntu/Debian: apt + performance + tudo
 envctl run cachyos      # Desktop CachyOS: pacman/paru + gaming + performance + tudo
 
-# Agentes — cada um provisiona só o que é dele (não toca o outro)
-envctl commandcode      # CommandCode: settings, AGENTS.md, MCP, agentes, SKILL-INDEX e skills
+# Agente — provisiona só o que é dele
 envctl opencode         # OpenCode: opencode.json, plugins, memory seeds, SKILL-INDEX e skills
 
 # Auditoria e diagnóstico de saúde de todo o ecossistema
@@ -76,7 +75,7 @@ envctl doctor --fix
 envctl update            # aplica direto; --dry-run faz o preview, --list só inventaria
 
 # Provisionamento granular por subsistema
-envctl run providers    # Fase 0: mise, Node e os CLIs OpenCode/CommandCode prontos e atuais
+envctl run providers    # Fase 0: mise, Node e o CLI OpenCode pronto e atual
 envctl run winget       # Pacotes Winget (Windows)
 envctl run apt          # Pacotes APT (Debian/Ubuntu)
 envctl run pacman       # Pacotes pacman (Arch/CachyOS)
@@ -109,11 +108,11 @@ Para guias passo a passo detalhados, arquitetura e especificações:
 - 📌 [**Visão**](docs/vision.md) — o modelo do projeto: por que existe, princípios inegociáveis, fluxo de mudança e mapa da documentação.
 - 🏗️ [**Arquitetura de Software**](docs/architecture.md) — Clean Architecture, camadas internas, abstração de I/O e binário standalone (`//go:embed`).
 - 📋 [**Manifestos Declarativos**](docs/manifests.md) — Estrutura e customização dos schemas YAML (`packages.yaml`, `shell.yaml`, `git.yaml`, `performance_*.yaml`, `windows.yaml`).
-- 🤖 [**Catálogo de Skills & Subagentes**](docs/skills.md) — As 14 skills, o critério de entrada no catálogo, roteamento de subagentes e convenção de worktree.
+- 🤖 [**Catálogo de Skills & Subagentes**](docs/skills.md) — As 10 skills, o critério de entrada no catálogo, roteamento de subagentes e convenção de worktree.
 - ©️ [**Atribuição de Skills**](docs/skills-attribution.md) — De onde veio cada skill adotada de terceiros (autor + repositório), o que foi adaptado e como creditar skill nova.
 - 🩺 [**Doctor, Idempotência & Logs**](docs/doctor-and-idempotency.md) — diagnóstico de todo o ecossistema (pacotes, configs, skills, agentes, ambiente), flag `--fix`, backups atômicos (`.bak.timestamp`) e trilha de auditoria em `~/.envctl/logs/`.
 - ✅ [**Verificação**](docs/verification.md) — comandos do projeto localmente + CI como gate autoritativo; nada é plugado em hooks globais.
-- 🧭 [**Matriz OS × Agente**](docs/os-and-agent-matrix.md) — o que é provisionado em cada OS (Windows/Ubuntu/Arch) e em cada agente (OpenCode/CommandCode), assimetrias conhecidas e checklist para adições novas.
+- 🧭 [**Matriz de OS**](docs/os-and-agent-matrix.md) — o que é provisionado em cada OS (Windows/Ubuntu/Arch), assimetrias conhecidas e checklist para adições novas.
 - 🗺️ [**Roadmap**](docs/roadmap.md) — os objetivos acordados para o futuro (Termux/Android, skills de Tailscale/Cloudflared, SSH entre os OS, dispatch remoto, rename do projeto, envctl como serviço de background), cada um com o contexto já levantado.
 - 📐 [**Princípios & Decisões Arquiteturais (ADRs)**](docs/principles.md) — Diretrizes de idempotência, isolamento e contratos de repositório.
 

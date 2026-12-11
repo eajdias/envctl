@@ -2,11 +2,11 @@
 
 Go CLI (Clean Architecture) that provisions and audits dev environments on
 Windows 11, Ubuntu/Debian and Arch/CachyOS: system packages, shell/env/configs,
-12 agent skills (OpenCode + CommandCode), Windows tweaks — v2 installs no
+10 agent skills (OpenCode), Windows tweaks — v2 installs no
 global hooks/gates; they interfered with other repositories' own hooks.
 
 Key entry points: `internal/ui/cli/` (cobra commands `run`, `doctor`,
-`update`, `commandcode`, `opencode`), `internal/usecase/` (business logic),
+`update`, `opencode`), `internal/usecase/` (business logic),
 `internal/infra/` (platform adapters), `manifests/*.yaml` (declarative specs),
 `configs/` (embedded templates, `//go:embed` via `assets.go`),
 `configs/bin/` helpers deployed to `~/.local/bin` (`pw`, health-checks).
@@ -25,7 +25,7 @@ Key entry points: `internal/ui/cli/` (cobra commands `run`, `doctor`,
 - **`docs/doctor-and-idempotency.md`** — what the audit verifies, `--fix`, the
   atomic backup and log conventions.
 - **Phase 0 — `run providers`** — runs first inside `run all` and guarantees mise,
-  a default Node runtime and the OpenCode/CommandCode CLIs. It updates what mise
+  a default Node runtime and the OpenCode CLI. It updates what mise
   owns and keeps OS-owned binaries authoritative: on Arch, stale envctl user-local
   copies are archived and pacman remains the owner; a second copy under
   `~/.local/bin` would otherwise win on PATH and freeze that version. `opencode` is
@@ -68,4 +68,4 @@ docs disagrees with a manifest, the manifest wins — fix the doc.
   builds, vets, and tests remain blocking in CI.
 - **Skills are the default method:** when a skill description matches the task, load it with the `skill` tool before acting; use `SKILL-INDEX.md` only to break ties.
 - **Worktrees:** `.worktrees/<type>-<slug>` (project config in `.opencode/opencode.json`, ignored by git), one branch per worktree, never `remove --force`; `envctl doctor` reports `prunable`/`locked` entries. Skill `git-workflow` holds the checklist.
-- **Agents:** `planner`, `reviewer`, `verifier`, `docs-writer` and `memory-keeper` (dispatchable read-only subagents) for bulky research/plans, an independent second review, gate evidence, doc drift and the memory wrap-up; the `plan` Tab for interactive planning, `review` on the Tab before concluding — see `docs/os-and-agent-matrix.md` §2/§3. In CommandCode there is no `planner`: its built-in `plan` is already dispatchable and read-only, and the coordinator materializes the spec. There the same roles ship as agent files, and the reviewer is named `code-reviewer` because `review` is a reserved runtime name.
+- **Agents:** `planner`, `reviewer`, `verifier`, `docs-writer` and `memory-keeper` (dispatchable read-only subagents) for bulky research/plans, an independent second review, gate evidence, doc drift and the memory wrap-up; the `plan` Tab for interactive planning, `review` on the Tab before concluding — see `docs/os-and-agent-matrix.md` §2/§3.

@@ -171,6 +171,18 @@ func providerCLIs() []providerCLI {
 			windowsInstaller: `$ErrorActionPreference='Stop'; $bin=Join-Path $HOME '.local\bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null; Get-Process opencode -ErrorAction SilentlyContinue | Stop-Process -Force; $ver=(Invoke-RestMethod 'https://opencode.ai/update/api/latest/cli/npm').version; $arch='x64'; if ($env:PROCESSOR_ARCHITECTURE -match 'ARM64') { $arch='arm64' }; $variant="opencode-windows-$arch.zip"; try { Add-Type -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(int f);' -Name K32 -Namespace W32 -PassThru | Out-Null; if ($arch -eq 'x64' -and -not [W32.K32]::IsProcessorFeaturePresent(40)) { $variant='opencode-windows-x64-baseline.zip' } } catch {}; $url="https://opencode.ai/files/bin/$ver/$variant"; $tmp=Join-Path $env:TEMP 'opencode-win.zip'; Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing; $stage=Join-Path $env:TEMP 'opencode-win-stage'; if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }; New-Item -ItemType Directory -Force -Path $stage | Out-Null; Expand-Archive -Path $tmp -DestinationPath $stage -Force; Remove-Item $tmp -Force; $target=Join-Path $bin 'opencode.exe'; $staged=Join-Path $stage 'opencode.exe'; $done=$false; for ($i=0; $i -lt 10 -and -not $done; $i++) { try { if ($i -gt 0) { Start-Sleep -Seconds 1 }; Move-Item -Path $staged -Destination $target -Force; $done=$true } catch { if ($i -eq 9) { throw } } }; Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue; $p=[Environment]::GetEnvironmentVariable('Path','User'); if ($p -notlike "*$bin*") { [Environment]::SetEnvironmentVariable('Path', "$p;$bin", 'User') }`,
 			requiredMajor:    2,
 		},
+		{
+			// The only MCP the shipped templates provision (all OSes).
+			// Linux installer mirrors bootstrap step 7c (same npm
+			// prefix target, so whichever runs first wins and the
+			// other skips); Windows had no install path before.
+			name:   "browse MCP server",
+			binary: "browse",
+			installer: `set -e
+npm install -g --prefix "$HOME/.local" @opencode/browse
+"$HOME/.local/bin/browse" --version`,
+			windowsInstaller: `$ErrorActionPreference='Stop'; $bin=Join-Path $HOME '.local\bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null; npm install -g --prefix $bin @opencode/browse; if (-not (Test-Path (Join-Path $bin 'browse.cmd'))) { throw 'browse.cmd was not installed under ~/.local/bin' }; $p=[Environment]::GetEnvironmentVariable('Path','User'); if ($p -notlike "*$bin*") { [Environment]::SetEnvironmentVariable('Path', "$p;$bin", 'User') }`,
+		},
 	}
 }
 
@@ -436,7 +448,7 @@ func (uc *ProvisionProvidersUseCase) installStandaloneProvider(ctx context.Conte
 		if !uc.requireStandaloneProviderVersion(ctx, tool, add) {
 			return
 		}
-		add(entity.DiagOK, tool.name, "Installed via the official v2 installer (PowerShell, ~/.local/bin)", "")
+		add(entity.DiagOK, tool.name, "Installed via the standalone PowerShell installer (~/.local/bin)", "")
 		return
 	}
 
@@ -444,7 +456,9 @@ func (uc *ProvisionProvidersUseCase) installStandaloneProvider(ctx context.Conte
 	// prefer the distro channel for a fresh install so phase 0 never shadows a
 	// system package. An existing user-local V1 is different: it must be replaced
 	// in ~/.opencode/bin, otherwise PATH would continue to select that stale copy.
-	if uc.pacmanManagerAvailable(ctx) && !preferUserInstaller {
+	// This pacman preference is opencode-only (it installs the "opencode"
+	// package); other standalone tools fall through to their own installer.
+	if tool.binary == "opencode" && uc.pacmanManagerAvailable(ctx) && !preferUserInstaller {
 		mgr, ok := uc.managers[entity.PackageTypePacman]
 		if !ok {
 			add(entity.DiagWarning, tool.name, "pacman is available but no package manager was configured",
@@ -479,7 +493,7 @@ func (uc *ProvisionProvidersUseCase) installStandaloneProvider(ctx context.Conte
 	if !uc.requireStandaloneProviderVersion(ctx, tool, add) || !uc.ensureOpenCodeShellPath(ctx, tool, add) {
 		return
 	}
-	add(entity.DiagOK, tool.name, "Installed via the official v2 installer", "")
+	add(entity.DiagOK, tool.name, "Installed via the standalone installer", "")
 }
 
 // updatePacmanOpenCode updates the distro-owned package and verifies that the
