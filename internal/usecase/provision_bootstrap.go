@@ -421,12 +421,15 @@ curl -LsSf https://astral.sh/uv/install.sh | sh`)
 	// `uv python install latest` is NOT a valid request in current uv, so the
 	// newest stable is resolved from `uv python list --only-downloads`
 	// (stable pattern excludes alphas/freethreaded). Soft step: offline or uv
-	// missing reports WARN with the manual command.
+	// missing reports WARN with the manual command. uv is resolved via PATH
+	// (the hasTool gate above): it may be OS-owned (Arch pacman installs
+	// /usr/bin/uv) instead of the ~/.local/bin copy the installer step made.
 	if uc.hasTool(ctx, "uv") {
 		uc.logger.Info("LinuxBootstrap: ensuring latest Python via uv")
-		out, err := uc.runShell(ctx, `VER=$("$HOME/.local/bin/uv" python list --only-downloads 2>/dev/null | grep -E '^cpython-[0-9]+\.[0-9]+\.[0-9]+-linux' | head -1 | sed -E 's/^cpython-([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/')
+		out, err := uc.runShell(ctx, `export PATH="$HOME/.local/bin:$PATH"
+VER=$(uv python list --only-downloads 2>/dev/null | grep -E '^cpython-[0-9]+\.[0-9]+\.[0-9]+-linux' | head -1 | sed -E 's/^cpython-([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/')
 test -n "$VER"
-"$HOME/.local/bin/uv" python install "$VER"`)
+uv python install "$VER"`)
 		if err != nil {
 			uc.logger.Error("LinuxBootstrap: uv python install latest failed: %s (%s)", out, err)
 			result.Diagnostics = append(result.Diagnostics, entity.Warn(
@@ -456,7 +459,8 @@ npm install -g --prefix "$HOME/.local" @opencode/browse
 	// 8. ruff - installed via uv (user-local tool).
 	if uc.hasTool(ctx, "uv") && !uc.hasTool(ctx, "ruff") {
 		uc.logger.Info("LinuxBootstrap: installing ruff via uv")
-		out, err := uc.runShell(ctx, `"$HOME/.local/bin/uv" tool install ruff`)
+		out, err := uc.runShell(ctx, `export PATH="$HOME/.local/bin:$PATH"
+uv tool install ruff`)
 		if err != nil {
 			uc.logger.Error("LinuxBootstrap: uv tool install ruff failed: %s (%s)", out, err)
 			result.Diagnostics = append(result.Diagnostics, entity.Warn(
