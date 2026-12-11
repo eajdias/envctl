@@ -187,8 +187,7 @@ Levantamento do que o `envctl` provisiona hoje contra as stacks de uso real.
 4. Id igual ao nome real do pacote em cada gerenciador (nada de sufixos como `-pacman`).
 
 **Arquivo de config** → `manifests/shell.yaml`
-1. Escolha a categoria (`opencode`, `commandcode`) para que `envctl opencode`/`commandcode`
-   não toquem no outro agente.
+1. Use a categoria `opencode` (agente único).
 2. Variante por OS quando o conteúdo difere (`.linux.` no nome do arquivo em `configs/`).
 3. Se o usuário edita o arquivo, declare `merge:` (`ssh_hosts`, `json_deps`,
    `markdown_sections`) — sobrescrever só é seguro para arquivos 100% gerenciados.
@@ -210,7 +209,6 @@ Levantamento do que o `envctl` provisiona hoje contra as stacks de uso real.
 5. Nenhum campo legacy V1 por agente (`prompt`, `permission`, `tools`, `temperature`, `top_p`, `disable`, `maxSteps`): o V2 ignora em silêncio. `request.body.temperature` é a forma válida. O check `Config shape` reprova todos eles (assimetria #25).
 6. `permissions[]` é lista ordenada e **a última regra que casa vence**: abra `*` antes das exceções. `edit * deny` + `edit <escopo> allow` é o padrão de escrita restrita (`planner` → `spec-agent/**`, `docs-writer` → `docs/**` + `README.md` com `CHANGELOG.md` em deny explícito, `memory-keeper` → `**/memory/**`).
 7. Subagente que despacha subagente leva `subagent * deny`: a delegação tem um nível por convenção da família read-only, para o subagente não estourar o contexto do coordenador em cascata.
-8. No CommandCode o mesmo agente vira `configs/commandcode/agents/<id>.md` + entrada `commandcode_agent_<id>` no `manifests/shell.yaml`, porque lá **não** existe permissão de edit com escopo de path: o limite vira regra do prompt. O contrato é `TestShippedCommandCodeAgentTemplatesMatchSchema` (assimetria #26), e `code-reviewer` é o nome reservado por lá porque `review` é nome reservado do runtime.
 
 **Debloat (Windows)** → `manifests/debloat_windows.yaml` (perfil `run windows` + standalone `run debloat` + `doctor` seção Debloat)
 1. Reusa o schema de `windows.yaml` (`id`, `description`, `path`/`name`/`value`/`type`, `category`); tipos novos: `Appx` (conforme = ausente, `path` vazio), `Service` (`value` = `Disabled`/`Manual`, conforme = `StartType`) e `StartupItem` (conforme = ausente, `path` e `value` vazios, `name` = nome do valor na Run key / do arquivo na pasta Startup).

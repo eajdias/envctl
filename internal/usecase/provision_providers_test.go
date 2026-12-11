@@ -212,6 +212,25 @@ func TestOpenCodeProviderUsesV2Installer(t *testing.T) {
 // alive. The Windows installer must stop the process first and retry the
 // replacement (observed 2026-10-29: update 2.0.23 -> 2.2.1 failed in
 // Expand-Archive over a live binary).
+// browse is the only MCP every shipped template enables, on every OS:
+// phase 0 must be able to install it on Linux (npm prefix) and Windows
+// (PowerShell npm prefix) alike.
+func TestBrowseProviderHasInstallPaths(t *testing.T) {
+	for _, tool := range providerCLIs() {
+		if tool.binary != "browse" {
+			continue
+		}
+		if !strings.Contains(tool.installer, "@opencode/browse") || !strings.Contains(tool.installer, "--prefix") {
+			t.Errorf("browse Linux installer = %q, want npm prefix install of @opencode/browse", tool.installer)
+		}
+		if !strings.Contains(tool.windowsInstaller, "@opencode/browse") || !strings.Contains(tool.windowsInstaller, "browse.cmd") {
+			t.Errorf("browse Windows installer = %q, want npm prefix install verifying browse.cmd", tool.windowsInstaller)
+		}
+		return
+	}
+	t.Fatal("browse provider is missing from providerCLIs()")
+}
+
 func TestOpenCodeWindowsInstallerReplacesLiveBinary(t *testing.T) {
 	for _, tool := range providerCLIs() {
 		if tool.binary != "opencode" {

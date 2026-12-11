@@ -389,6 +389,21 @@ cleanup:
     path: "~/.config/git/hooks"
     category: "git"
     recursive: true
+  - id: stale_envctl_verify
+    description: "Remove envctl-verify (universal local verifier removed: CI is the authoritative gate; see ADR 0010)"
+    path: "~/.local/bin/envctl-verify"
+    category: "scripts"
+    os_values:
+      all: {}
+      windows:
+        id: stale_envctl_verify_cmd
+        description: "Remove envctl-verify.cmd wrapper (universal local verifier removed)"
+        path: "~/.local/bin/envctl-verify.cmd"
+  - id: stale_commandcode_dir
+    description: "Remove CommandCode global config (runtime removed entirely; OpenCode is the only agent runtime)"
+    path: "~/.commandcode"
+    category: "opencode"
+    recursive: true
   - id: stale_pylsp_binary
     description: "Remove the pylsp binary (pyright is the Python language server; pylsp duplicated it)"
     path: "~/.local/bin/pylsp"

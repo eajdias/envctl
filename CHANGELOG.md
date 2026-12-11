@@ -41,6 +41,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   `configs/Dev-AGENTS.md` removidos — `~/Dev/AGENTS.md` é contexto
   pessoal deste ambiente, não material de provisionamento; o envctl
   não o semeia mais nem o audita.
+- **Paridade Windows/Ubuntu:** browse MCP ganha instalador no
+  Windows (`providerCLIs`: npm `--prefix ~/.local` no Linux,
+  PowerShell no Windows) e o cleanup do shell remove órfãos
+  `envctl-verify`/`~/.commandcode` em máquinas já provisionadas;
+  docs current-state param de afirmar suporte ao CommandCode
+  (histórico datado preservado).
 
 ### Added
 
