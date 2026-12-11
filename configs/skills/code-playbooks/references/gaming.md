@@ -5,40 +5,35 @@
 
 ## Frontend e organização
 
-- **ES-DE** (AppImage) é o frontend único; ROMs em `/mnt/homelab/games/roms`
-  (padrão do homelab; ajuste por máquina); overrides p/ standalones em
-  `~/ES-DE/custom_systems/es_systems.xml`.
-- `steam-sync.sh` gera entradas Steam a partir do ES-DE (arte via Akamai —
-  Cloudflare costuma estar bloqueado no AdGuard).
+- Sem frontend único no desktop: emuladores standalone abrem direto (Steam
+  p/ jogos PC). ROMs em `/mnt/ROMS` por sistema (exFAT, só leitura);
+  BIOS em `~/Emuladores/bios` (dump do próprio console).
 - Regra de engine: **core libretro só quando o standalone não tem render HW
   ou não existe** — não duplicar engine à toa.
 
 ## Emuladores
 
 - Standalones por sistema: dolphin (GC/Wii), mgba-qt (GBA), ppsspp (PSP),
-  snes9x-gtk (SNES), mednafen (PSX/Saturn), cemu (Wii U), duckstation (PS1),
-  flycast (Dreamcast), melonds (DS), pcsx2 (PS2), azahar (3DS), vita3k (Vita),
-  hactool (chaves/conteúdo de ROM Switch), skyscraper (scrape de capa/vídeo
-  para o ES-DE).
-- retroarch + cores (genesis-plus-gx, mupen64plus-next, mame) só onde não há
-  standalone bom (16-bit, arcade, N64).
-- **Eden** (Switch) AppImage pinnado em `Games/switch/`, auto-update
-  desligado, fora dos timers de update.
+  pcsx2 (PS2), duckstation (PS1), azahar (3DS), cemu (Wii U), melonDS (DS),
+  RMG (N64).
+- RetroArch + cores (fbneo arcade, nestopia NES) onde o standalone por
+  sistema não cobre; Snes9x standalone foi aposentado em favor do core
+  do RetroArch.
+- **Eden** (Switch) AppImage pinned legacy em `~/Applications/` (CPU sem
+  AVX2), auto-update desligado, fora dos timers de update.
 
 ## Controle e streaming
 
-- `emu-wrap`: L3+R3 por 0,6s mata qualquer emulador travado em fullscreen
-  (onde teclado/mouse não alcançam). Confirms off, fullscreen default.
-- **Sunshine** (`encoder=vaapi`, h264+hevc via VCE) + **Moonlight**: stream do
-  PC para notebook/celular — clientes fracos nunca emulam pesado.
 - RetroAchievements: login configurado nos emuladores que suportam.
 - Overlay e limit de FPS: gamescope/mangohud/goverlay.
-- GPU AMD: `lact` + `amdgpu_top` (power-limit, fans, VRAM) — freezes longos
-  com suspeita de hardware se investigam aqui antes de culpar software.
-- Boosteroid (assinatura): streaming de AAA que o host não roda.
+- GPU AMD: sem daemon de controle — OverDrive via `ppfeaturemask` (gate
+  arriscado) + mclk manual testado; freezes longos com suspeita de hardware
+  se investigam com `vulkaninfo`/journal antes de culpar software.
 
 ## Saves
 
-- Ativos no NVMe (latência); **espelho semanal** em `games/saves/`
-  (`.srm`, memcards, `eden/nand`, `melonDS/saves`).
+- Ativos em `~/Emuladores/saves/<emu>` no SSD (btrfs); BIOS em
+  `~/Emuladores/bios`. **Nunca** saves/shaders no `/tmp` nem EEPROM/saves
+  em `/mnt/ROMS` (exFAT sem symlinks/permissões; exceção melonDS, que exige
+  save ao lado da ROM).
 - **Nunca** sync vivo nem states entre builds (`sstates/`/`savestates/` não cruzam).

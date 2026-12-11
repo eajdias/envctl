@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/eajdias/envctl/internal/domain/entity"
 	"github.com/eajdias/envctl/internal/infra/filesystem"
 )
@@ -53,60 +51,32 @@ func TestMergeKwinrcCompositing(t *testing.T) {
 	}
 }
 
-func TestScxLoaderConfig(t *testing.T) {
-	got := string(scxLoaderConfig())
-	if !strings.Contains(got, `default_sched = "scx_bpfland"`) {
-		t.Errorf("expected bpfland scheduler, got:\n%s", got)
-	}
-	if !strings.Contains(got, `default_mode = "Auto"`) {
-		t.Errorf("expected Auto mode, got:\n%s", got)
-	}
-}
-
-func TestLactConfigFor(t *testing.T) {
-	got := string(lactConfigFor("1002:6FDF-1002:0B31-0000:01:00.0"))
-	if !strings.Contains(got, "1002:6FDF-1002:0B31-0000:01:00.0") {
-		t.Errorf("expected the device id in the config, got:\n%s", got)
-	}
-	if !strings.Contains(got, "fan_control_enabled: true") {
-		t.Errorf("expected fan control enabled, got:\n%s", got)
-	}
-	if !strings.Contains(got, "performance_level: auto") {
-		t.Errorf("expected auto performance level, got:\n%s", got)
-	}
-	if !strings.Contains(got, "85: 1.0") {
-		t.Errorf("expected the fan curve ceiling, got:\n%s", got)
-	}
-	// The config must parse as YAML (the LACT daemon reads strict YAML).
-	var probe map[string]interface{}
-	if err := yaml.Unmarshal([]byte(got), &probe); err != nil {
-		t.Fatalf("LACT config is not valid YAML: %v\n%s", err, got)
-	}
-}
-
 func TestApplyCmdlineParams(t *testing.T) {
-	wanted := []string{"preempt=full", "split_lock_detect=off", "zswap.enabled=0"}
+	wanted := []string{"transparent_hugepage=madvise", "pcie_aspm.policy=performance", "usbcore.autosuspend=-1", "nowatchdog"}
 
 	// Already present: no-op.
-	done := "quiet nowatchdog preempt=full split_lock_detect=off zswap.enabled=0"
+	done := "quiet nowatchdog transparent_hugepage=madvise pcie_aspm.policy=performance usbcore.autosuspend=-1"
 	if got := applyCmdlineParams(done, wanted); got != done {
 		t.Errorf("expected a no-op on the full cmdline, got %q", got)
 	}
 
 	// Missing some: only the missing ones are appended.
-	partial := "quiet nowatchdog preempt=full"
+	partial := "quiet nowatchdog"
 	got := applyCmdlineParams(partial, wanted)
 	for _, w := range wanted {
+		if w == "nowatchdog" {
+			continue
+		}
 		if !strings.Contains(got, w) {
 			t.Errorf("expected %s in the merged cmdline, got %q", w, got)
 		}
 	}
-	if got != "quiet nowatchdog preempt=full split_lock_detect=off zswap.enabled=0" {
+	if got != "quiet nowatchdog transparent_hugepage=madvise pcie_aspm.policy=performance usbcore.autosuspend=-1" {
 		t.Errorf("unexpected merge output: %q", got)
 	}
 
 	// Empty current: built from scratch.
-	if got := applyCmdlineParams("", wanted); got != "preempt=full split_lock_detect=off zswap.enabled=0" {
+	if got := applyCmdlineParams("", wanted); got != "transparent_hugepage=madvise pcie_aspm.policy=performance usbcore.autosuspend=-1 nowatchdog" {
 		t.Errorf("unexpected build from empty: %q", got)
 	}
 }
@@ -119,22 +89,6 @@ func TestEdenURL(t *testing.T) {
 	standard := edenURL(true, "v0.2.1")
 	if !strings.Contains(standard, "-gcc-standard.AppImage") || strings.Contains(standard, "legacy") {
 		t.Errorf("expected the standard build for AVX2 CPUs, got %q", standard)
-	}
-}
-
-func TestParsePCIIDFromUevent(t *testing.T) {
-	// The real host uevent: LACT v7 keys GPUs by the full id, not the bare
-	// PCI_ID — the subsys and slot must be appended or the curve stays inert.
-	full := "PCI_CLASS=30000\nPCI_ID=1002:6FDF\nPCI_SUBSYS_ID=1002:0B31\nPCI_SLOT_NAME=0000:01:00.0\n"
-	if got := parsePCIIDFromUevent(full, "fallback"); got != "1002:6FDF-1002:0B31-0000:01:00.0" {
-		t.Errorf("expected the full LACT device id, got %q", got)
-	}
-	// Missing fields: whatever is available, with the fallback for a bare file.
-	if got := parsePCIIDFromUevent("PCI_ID=1002:6FDF\n", "fallback"); got != "1002:6FDF" {
-		t.Errorf("expected the PCI id when subsys/slot are absent, got %q", got)
-	}
-	if got := parsePCIIDFromUevent("DRIVER=amdgpu\n", "fallback"); got != "fallback" {
-		t.Errorf("expected the fallback when no PCI_ID, got %q", got)
 	}
 }
 

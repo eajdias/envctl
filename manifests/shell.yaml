@@ -102,82 +102,6 @@ config_files:
     category: "opencode"
     seed_if_missing: true
 
-  # --- CommandCode Configs ---
-  - id: commandcode_settings
-    description: "CommandCode project settings (permissions)"
-    source: "configs/commandcode/settings.json"
-    destination: "~/.commandcode/settings.json"
-    strict_acl: false
-    category: "commandcode"
-    runtime_managed: true
-    merge: permissions_union
-
-  - id: commandcode_agents_manifest
-    description: "CommandCode global rules manifesto for Windows workstations (auto-loaded from ~/.commandcode/AGENTS.md)"
-    source: "configs/commandcode/AGENTS.md"
-    destination: "~/.commandcode/AGENTS.md"
-    strict_acl: false
-    category: "commandcode"
-    merge: markdown_sections
-    os_values:
-      windows: {}
-      "debian,ubuntu":
-        id: commandcode_agents_manifest_linux
-        description: "CommandCode global rules manifesto for Ubuntu/Debian servers (no PowerShell/Windows paths)"
-        source: "configs/commandcode/AGENTS.linux.md"
-      "arch,cachyos":
-        id: commandcode_agents_manifest_arch
-        description: "CommandCode global rules manifesto for Arch/CachyOS desktops (fish, paru, gaming, Cursor)"
-        source: "configs/commandcode/AGENTS.arch.md"
-
-  - id: commandcode_skill_index
-    description: "CommandCode skill index (situation -> skill); consulted on demand, NOT auto-loaded"
-    source: "configs/SKILL-INDEX.md"
-    destination: "~/.commandcode/SKILL-INDEX.md"
-    strict_acl: false
-    category: "commandcode"
-    merge: markdown_sections
-
-  - id: commandcode_mcp
-    description: "CommandCode user-scope MCP servers (context7, exa search; chrome-devtools, ssh-manager disabled by default)"
-    source: "configs/commandcode/mcp.json"
-    destination: "~/.commandcode/mcp.json"
-    strict_acl: false
-    category: "commandcode"
-    merge: json_deep
-
-  - id: commandcode_agent_code_reviewer
-    description: "CommandCode code-reviewer agent (read-only, evidencia file:line); nomes reservados (review/plan/general/explore) sao IGNORADOS pelo CommandCode"
-    source: "configs/commandcode/agents/code-reviewer.md"
-    destination: "~/.commandcode/agents/code-reviewer.md"
-    strict_acl: false
-    category: "commandcode"
-    merge: markdown_sections
-
-  - id: commandcode_agent_verifier
-    description: "CommandCode verifier agent (read-only, roda o gate e devolve a saida real; nunca corrige codigo para fazer o gate passar)"
-    source: "configs/commandcode/agents/verifier.md"
-    destination: "~/.commandcode/agents/verifier.md"
-    strict_acl: false
-    category: "commandcode"
-    merge: markdown_sections
-
-  - id: commandcode_agent_docs_writer
-    description: "CommandCode docs-writer agent (manifesto/codigo vencem a doc; CHANGELOG.md manual, sem bot)"
-    source: "configs/commandcode/agents/docs-writer.md"
-    destination: "~/.commandcode/agents/docs-writer.md"
-    strict_acl: false
-    category: "commandcode"
-    merge: markdown_sections
-
-  - id: commandcode_agent_memory_keeper
-    description: "CommandCode memory-keeper agent (classifica licao vs pattern antes de gravar, dedupe, sem segredo)"
-    source: "configs/commandcode/agents/memory-keeper.md"
-    destination: "~/.commandcode/agents/memory-keeper.md"
-    strict_acl: false
-    category: "commandcode"
-    merge: markdown_sections
-
   - id: user_package_json
     description: "User root package.json for agent automation libs (axios, cheerio, papaparse)"
     source: "configs/user-package.json"
@@ -206,11 +130,22 @@ config_files:
         destination: "~/.local/bin/pw"
         executable: "true"
 
-  - id: envctl_verify
-    description: "Repository quality gate tool — invoked explicitly per project (envctl-verify --static/--git-push/--dry-run); installs no hooks and gates nothing automatically"
-    source: "configs/bin/envctl-verify"
-    destination: "~/.local/bin/envctl-verify"
+  - id: desktop_health_check
+    description: "Desktop health baseline (port of ambiente-desktop-cachyos 12-manutencao/health-check.sh, read-only; run after validation reboots)"
+    source: "configs/bin/desktop-health-check"
+    destination: "~/.local/bin/desktop-health-check"
     strict_acl: false
+    category: "maintenance"
+    os: arch,cachyos
+    executable: true
+
+  - id: notebook_health_check
+    description: "Notebook server health baseline (port of ambiente-notebook 09-manutencao/health-check.sh, read-only MSR/units/AC checks)"
+    source: "configs/bin/notebook-health-check"
+    destination: "~/.local/bin/notebook-health-check"
+    strict_acl: false
+    category: "maintenance"
+    os: arch,cachyos
     executable: true
 
   - id: windows_terminal_settings
@@ -334,14 +269,6 @@ config_files:
     os: arch,cachyos
     seed_if_missing: true
 
-  - id: emulator_vita3k
-    description: "Vita3K Vulkan seed (backend Vulkan + 2x; seed only)"
-    source: "configs/emulators/vita3k.yml"
-    destination: "~/.config/Vita3K/config.yml"
-    strict_acl: false
-    category: "gaming"
-    os: arch,cachyos
-    seed_if_missing: true
 
   - id: emulator_cemu
     description: "Cemu Vulkan seed (api 1 + AsyncCompile; seed only)"
@@ -352,13 +279,46 @@ config_files:
     os: arch,cachyos
     seed_if_missing: true
 
+  - id: emulator_snes9x
+    description: "Snes9x seed (no heavy filters on weak CPUs, saves under ~/Emuladores; seed only)"
+    source: "configs/emulators/snes9x.conf"
+    destination: "~/.config/snes9x/snes9x.conf"
+    strict_acl: false
+    category: "gaming"
+    os: arch,cachyos
+    seed_if_missing: true
+
+  - id: emulator_rmg
+    description: "RMG seed (saves/states/screenshots under ~/Emuladores; seed only)"
+    source: "configs/emulators/rmg.cfg"
+    destination: "~/.config/RMG/mupen64plus.cfg"
+    strict_acl: false
+    category: "gaming"
+    os: arch,cachyos
+    seed_if_missing: true
+
+  - id: brave_origin_flags
+    description: "Brave Origin flags (XWayland workaround + VA-API; user can revert to test native Wayland; seed only)"
+    source: "configs/brave-flags.conf"
+    destination: "~/.config/brave-origin-flags.conf"
+    strict_acl: false
+    category: "browser"
+    os: arch,cachyos
+    seed_if_missing: true
+
+  - id: fish_kit_block
+    description: "fish kit layer (EDITOR/fzf/abbrs/es+dl/medir-banda; merged over the distro cachyos-config source line, never overwritten)"
+    source: "configs/fish-kit-block.fish"
+    destination: "~/.config/fish/config.fish"
+    strict_acl: false
+    category: "shell"
+    os: arch,cachyos
+    merge: script_sections
+
 directories:
   - path: "~/Documents/SSH-keys"
     strict_acl: true
     description: "Restricted directory for VPS and server SSH private keys"
-  - path: "~/.ssh-manager"
-    strict_acl: true
-    description: "Restricted directory for SSH Manager state and configs"
   - path: "~/.ssh"
     strict_acl: true
     description: "Standard user SSH configuration directory"
@@ -378,20 +338,12 @@ directories:
     category: "opencode"
   - path: "~/.config/opencode/secrets"
     strict_acl: true
-    description: "OpenCode local secrets (context7.key etc. — NEVER versioned)"
+    description: "OpenCode local secrets (local secrets only — NEVER versioned)"
     category: "opencode"
   - path: "~/.config/opencode/extras"
     strict_acl: false
     description: "OpenCode local extras (per-machine: ssh_servers.md, etc. — NEVER versioned)"
     category: "opencode"
-  - path: "~/.commandcode/skills"
-    strict_acl: false
-    description: "CommandCode agent skills directory"
-    category: "commandcode"
-  - path: "~/.commandcode/agents"
-    strict_acl: false
-    description: "CommandCode agent definitions directory"
-    category: "commandcode"
   - path: "C:/projetos/git-privado"
     strict_acl: false
     description: "Directory for private git projects"
@@ -437,27 +389,6 @@ cleanup:
     path: "~/.config/git/hooks"
     category: "git"
     recursive: true
-  - id: stale_commandcode_settings_jsonc
-    description: "Remove stale CommandCode settings.jsonc (standardized on settings.json)"
-    path: "~/.commandcode/settings.jsonc"
-    category: "commandcode"
-  - id: stale_commandcode_agent_review
-    description: "Remove CommandCode agents/review.md (reserved name — ignored; superseded by code-reviewer)"
-    path: "~/.commandcode/agents/review.md"
-    category: "commandcode"
-  - id: stale_commandcode_agent_plan
-    description: "Remove CommandCode agents/plan.md (reserved name — ignored; built-in Plan covers it)"
-    path: "~/.commandcode/agents/plan.md"
-    category: "commandcode"
-  - id: stale_commandcode_agent_goal
-    description: "Remove CommandCode agents/goal.md (agent removed — build covers the flow)"
-    path: "~/.commandcode/agents/goal.md"
-    category: "commandcode"
-  - id: stale_commandcode_memory_dir
-    description: "Remove stale CommandCode memory dir (CommandCode has no memory-dir — memory lives in AGENTS.md)"
-    path: "~/.commandcode/memory"
-    category: "commandcode"
-    recursive: true
   - id: stale_pylsp_binary
     description: "Remove the pylsp binary (pyright is the Python language server; pylsp duplicated it)"
     path: "~/.local/bin/pylsp"
@@ -498,11 +429,6 @@ cleanup:
     description: "Prune old .bak.* provisioning backups in ~/.config/opencode (keep newest per file)"
     path: "~/.config/opencode"
     category: "opencode"
-    keep_newest: 1
-  - id: prune_commandcode_config_backups
-    description: "Prune old .bak.* provisioning backups in ~/.commandcode (keep newest per file)"
-    path: "~/.commandcode"
-    category: "commandcode"
     keep_newest: 1
   - id: stale_ohmyposh_theme
     description: "Remove the Oh-My-Posh theme directory (prompt engine dropped from the stack)"

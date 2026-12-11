@@ -13,8 +13,64 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Changed
+
+- **Doctor não exige binário deployado em execução de fonte:** os
+  checks `Envctl / PATH` e `Envctl / Binary freshness` viram `INFO`
+  para build `dev`/`go run` (checkout + toolchain são o caminho de
+  invocação; nenhum binário permanente é esperado). Binário
+  versionado em uso fora do PATH ou atrás do checkout segue `WARN`.
+- **Sem diagnóstico duplicado para o AGENTS.md global:** arquivo
+  ausente é reportado uma só vez (ERROR do audit `ConfigFile`); o
+  audit de regras do OpenCode só confirma o caminho de carregamento
+  quando o arquivo está presente.
+
+### Removed
+
+- **envctl-verify removido:** o verificador local universal
+  (`configs/bin/envctl-verify`, entrada de deploy no `shell.yaml`,
+  check de presença no doctor e `verify_script_test.go`) saiu do
+  projeto por simplificação — duplicava o CI e seu verde local não é
+  autoritativo (ferramenta ausente = skip). A verificação passa a ser
+  os comandos do próprio projeto localmente (o subagente `verifier`
+  roda build/vet/test/lint direto) com o CI como gate autoritativo;
+  um `.envctl/verify.sh` de projeto é executado diretamente, sem
+  runner universal. Ver ADR 0010 e `docs/verification.md`.
+- **Contexto pessoal de máquina fora do envctl:** entrada
+  `dev_machine_context` do `shell.yaml` e o template
+  `configs/Dev-AGENTS.md` removidos — `~/Dev/AGENTS.md` é contexto
+  pessoal deste ambiente, não material de provisionamento; o envctl
+  não o semeia mais nem o audita.
+
 ### Added
 
+- **desktop/notebook:** `envctl run desktop --profile X --with-*` replica os
+  três kits de forma adaptativa (`desktop-atual/generico`, `notebook-alta/
+  baixa`, `windows-dev`) com seleção por categoria (`--with-games --with-dev
+  --with-performance --with-media --with-browser --with-rede --with-emuladores
+  --with-servicos`, `--with-tuning-arriscado`, `--with-agentes-completos`,
+  `--dry-run`): tuning desktop (governor/zram lz4/tmp 8G/sysctl/limine/scx) e
+  notebook (BD-PROCHOT unlock, schedutil/bfq preservados), rede+iwd/sshd/ufw/
+  snapper/health-checks, 2 seeds de emulador (snes9x/rmg), Brave policies,
+  fish kit merge, opencode mínimo zero-fricção, 8 serviços headless
+  (manifesto `services.yaml`, provisionador, auditoria) e guia Windows DEV.
+  Skills: `syncthing-ops` + `termux-phone` absorvidas (catálogo 12→14).
+  Alinhamento inverso (30/11, decisão do dono): o envctl passa a espelhar o
+  ambiente atual — cmdline real do kit (sem `preempt/split_lock/zswap` e sem
+  `gpu_recovery=0`), `scx_lavd` direto no lugar de `scx_loader`/bpfland, sem
+  LACT (mclk manual), `ananicy-cpp` desligado por desenho; gaming perde
+  `sunshine/lact/mednafen/assets/skyscraper/snes9x-gtk/flycast/vita3k` e os
+  emus `-bin` viram os nomes AUR reais (`pcsx2/azahar/melonds/cemu`); core
+  enxuto sem `stylelint/pyright/pytest/sqlfluff`, toolbox homelab, libs
+  Python via pacman (padrão passa a ser `uv --with`/venv) e MCPs
+  descontinuados; `tmux`/`mosh` ficam. Catálogo volta a 10 skills
+  (saem `envctl`, `git-workflow`, `syncthing-ops`, `termux-phone`).
+- **cleanup:** CommandCode removido por completo (CLI `envctl commandcode`,
+  configs `configs/commandcode/`, auditoria/agentes, deploy de skills,
+  modo `permissions_union`, overlay de shims MCP e o override
+  `.commandcode/verify.sh` do gate — renomeado p/ `.envctl/verify.sh`);
+  no Arch o mise é ignorado (pacman dono de Node/Go/pnpm, Python via uv
+  `latest`); skills de supervisão/watchdog/routing só-OpenCode.
 - **self-update:** `envctl self-update` (opt-in, sem sudo) — resolve a última
   release via API, baixa o asset loose + `SHA256SUMS.txt`, verifica o hash e
   instala por cima do binário com `.bak.YYYYMMDD-HHMMSS` ao lado (rename antes

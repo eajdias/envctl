@@ -73,7 +73,7 @@ func newDoctorCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "doctor",
-		Short: "Audit and verify the health of your Windows 11 / Ubuntu Linux / OpenCode + CommandCode environment",
+		Short: "Audit and verify the health of your Windows 11 / Ubuntu Linux / OpenCode environment",
 		Long:  `Performs comprehensive diagnostic checks across packages, configs, git, env vars, and skills. Use --fix to automatically remediate any issues.`,
 		Run: func(cmd *cobra.Command, args []string) {
 			PrintBanner()
@@ -111,7 +111,7 @@ func newDoctorCmd() *cobra.Command {
 				runShellProvisioning()
 
 				// 4. Skills
-				PrintSection("4/4 Remediating Agent Skills (OpenCode + CommandCode)")
+				PrintSection("4/4 Remediating Agent Skills (OpenCode)")
 				runSkillsProvisioning()
 
 				pterm.Println()

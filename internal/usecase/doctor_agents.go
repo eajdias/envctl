@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -16,22 +15,21 @@ import (
 )
 
 // 4. Audit OpenCode Global Rules (AGENTS.md)
+//
+// Presence/absence of the file is owned by the generic ConfigFile
+// manifest audit, which already reports a missing global AGENTS.md as
+// ERROR — emitting a second WARN here double-counted the same absence.
+// This audit only confirms the load path when the file is present.
 func (uc *DoctorAuditUseCase) auditAGENTSRules(addDiag func(entity.Diagnostic)) {
 	globalAgentsPath := filepath.Join("~/.config/opencode/AGENTS.md")
 	if !uc.fsManager.Exists(globalAgentsPath) {
-		addDiag(entity.Warn(
-			"OpenCode",
-			"AGENTS.md (global rules)",
-			fmt.Sprintf("Global rules file missing (%s) - opencode loads rules from this path, not ~/AGENTS.md", globalAgentsPath),
-			"run 'envctl run shell'",
-		))
-	} else {
-		addDiag(entity.OK(
-			"OpenCode",
-			"AGENTS.md (global rules)",
-			"Global rules present at ~/.config/opencode/AGENTS.md",
-		))
+		return
 	}
+	addDiag(entity.OK(
+		"OpenCode",
+		"AGENTS.md (global rules)",
+		"Global rules present at ~/.config/opencode/AGENTS.md (opencode loads rules from this path, not ~/AGENTS.md)",
+	))
 }
 
 // 4.5. Audit OpenCode MCP file references: opencode fails hard at
@@ -51,140 +49,13 @@ func (uc *DoctorAuditUseCase) auditOpenCodeMCPRefs(ctx context.Context, addDiag 
 }
 
 // 6. Audit Skills (only the ones that belong on this OS and are enabled).
-// Both agents share the validator: a skill whose frontmatter the loader
+// A skill whose frontmatter the loader
 // rejects is silently ignored at runtime, so an existence-only check would
 // report a healthy tree while the agent sees nothing.
 func (uc *DoctorAuditUseCase) auditSkills(addDiag func(entity.Diagnostic)) {
 	if skillsDir, expandErr := uc.fsManager.ExpandUserPath("~/.config/opencode/skills"); expandErr == nil {
 		uc.auditSkillTree("Skills", skillsDir, addDiag)
-		uc.auditSkillsContentParity("Skills", skillsDir, addDiag)
-		if catalogSkills, err := uc.manifestRepo.LoadSkills(); err == nil {
-			uc.auditSkillCatalogBudget(catalogSkills, addDiag)
-		}
-	}
-}
-
-// 13. Audit CommandCode Agent Health
-func (uc *DoctorAuditUseCase) auditCommandCodeHealth(addDiag func(entity.Diagnostic)) {
-	if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
-		var cmdPath string
-		var cmdErr error
-		if runtime.GOOS == "windows" {
-			// On Windows bare `cmd` resolves to System32\cmd.exe even when
-			// CommandCode is absent, so only cmdc/command-code prove install.
-			cmdPath, cmdErr = exec.LookPath("cmdc")
-			if cmdErr != nil {
-				cmdPath, cmdErr = exec.LookPath("command-code")
-			}
-			if cmdErr != nil {
-				cmdPath, cmdErr = exec.LookPath("commandcode")
-			}
-		} else {
-			cmdPath, cmdErr = exec.LookPath("cmd")
-			if cmdErr != nil {
-				cmdPath, cmdErr = exec.LookPath("cmdc")
-			}
-		}
-		if cmdErr != nil {
-			fixHint := "Run 'envctl run bootstrap' or 'npm install -g command-code'"
-			if runtime.GOOS == "windows" {
-				fixHint = "Run 'envctl run packages' or 'npm install -g command-code'"
-			}
-			addDiag(entity.Warn(
-				"CommandCode",
-				"CommandCode CLI",
-				"CommandCode CLI not found in PATH",
-				fixHint,
-			))
-		} else {
-			addDiag(entity.OK(
-				"CommandCode",
-				"CommandCode CLI",
-				fmt.Sprintf("Found at %s", cmdPath),
-			))
-		}
-
-		//nolint:errcheck // an unresolvable home yields an empty path and the check below is skipped.
-		ccConfigDir, _ := uc.fsManager.ExpandUserPath("~/.commandcode")
-		if uc.fsManager.Exists(ccConfigDir) {
-			addDiag(entity.OK(
-				"CommandCode",
-				"~/.commandcode/",
-				"Config directory exists",
-			))
-
-			mcpPath := filepath.Join(ccConfigDir, "mcp.json")
-			if uc.fsManager.Exists(mcpPath) {
-				data, readErr := os.ReadFile(mcpPath)
-				switch {
-				case readErr != nil:
-					addDiag(entity.Warn(
-						"CommandCode",
-						"MCP config",
-						fmt.Sprintf("mcp.json unreadable: %v", readErr),
-						"Run 'envctl run shell' to re-provision CommandCode configs",
-					))
-				case !json.Valid(data):
-					addDiag(entity.Warn(
-						"CommandCode",
-						"MCP config",
-						"mcp.json is not valid JSON — CommandCode cannot load the servers",
-						"Run 'envctl run shell' to re-provision CommandCode configs",
-					))
-				default:
-					addDiag(entity.OK(
-						"CommandCode",
-						"MCP config",
-						"mcp.json present and valid JSON",
-					))
-				}
-			} else {
-				addDiag(entity.Warn(
-					"CommandCode",
-					"MCP config",
-					"mcp.json not found",
-					"Run 'envctl run shell' to provision CommandCode configs",
-				))
-			}
-
-			settingsPath := filepath.Join(ccConfigDir, "settings.json")
-			if uc.fsManager.Exists(settingsPath) {
-				data, readErr := os.ReadFile(settingsPath)
-				switch {
-				case readErr != nil:
-					addDiag(entity.Warn(
-						"CommandCode",
-						"Settings",
-						fmt.Sprintf("settings.json unreadable: %v", readErr),
-						"Run 'envctl run shell' to re-provision CommandCode configs",
-					))
-				case !json.Valid(data):
-					addDiag(entity.Warn(
-						"CommandCode",
-						"Settings",
-						"settings.json is not valid JSON — CommandCode refuses an invalid settings file",
-						"Run 'envctl run shell' to re-provision CommandCode configs",
-					))
-				default:
-					addDiag(entity.OK(
-						"CommandCode",
-						"Settings",
-						"settings.json present and valid JSON",
-					))
-				}
-			}
-
-			uc.auditCommandCodeAgents(ccConfigDir, addDiag)
-
-			uc.auditSkillTree("CommandCode", filepath.Join(ccConfigDir, "skills"), addDiag)
-			uc.auditSkillsContentParity("CommandCode", filepath.Join(ccConfigDir, "skills"), addDiag)
-		} else {
-			addDiag(entity.Info(
-				"CommandCode",
-				"~/.commandcode/",
-				"Config directory not yet created (CommandCode not provisioned)",
-			))
-		}
+		uc.auditSkillsContentParity(skillsDir, addDiag)
 	}
 }
 
@@ -292,7 +163,6 @@ func (uc *DoctorAuditUseCase) auditRemovedMCPEntries(addDiag func(entity.Diagnos
 		system  string
 	}{
 		{"~/.config/opencode/opencode.json", "mcp", "OpenCode"},
-		{"~/.commandcode/mcp.json", "mcpServers", "CommandCode"},
 	}
 	for _, tgt := range targets {
 		expanded, err := uc.fsManager.ExpandUserPath(tgt.path)
@@ -354,81 +224,13 @@ func (uc *DoctorAuditUseCase) auditAgentsIdentityCoverage(addDiag func(entity.Di
 	}
 }
 
-func (uc *DoctorAuditUseCase) auditCommandCodeAgents(ccConfigDir string, addDiag func(entity.Diagnostic)) {
-	agentsDir := filepath.Join(ccConfigDir, "agents")
-	entries, err := os.ReadDir(agentsDir)
-	if err != nil {
-		return
-	}
-
-	var blocking, advisories []string
-	valid := 0
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".md") {
-			continue
-		}
-		id := strings.TrimSuffix(name, ".md")
-		if commandCodeReservedAgentNames[id] {
-			continue
-		}
-
-		content, readErr := os.ReadFile(filepath.Join(agentsDir, name))
-		if readErr != nil {
-			blocking = append(blocking, name+" (unreadable)")
-			continue
-		}
-		block, blockOK := skillFrontmatterBlock(content)
-		fm, fmOK := parseSkillFrontmatter(content)
-		if !blockOK || !fmOK || strings.TrimSpace(fm.Name) != id {
-			blocking = append(blocking, name+" (frontmatter 'name' missing or different from the filename)")
-			continue
-		}
-		for _, issue := range validateCommandCodeAgentFrontmatter(block) {
-			problem := fmt.Sprintf("%s (%s: %s)", name, issue.Field, issue.Problem)
-			if issue.Status == entity.DiagWarning {
-				blocking = append(blocking, problem)
-				continue
-			}
-			advisories = append(advisories, problem)
-		}
-		valid++
-	}
-
-	if len(blocking) > 0 {
-		addDiag(entity.Warn(
-			"CommandCode",
-			"Agents",
-			fmt.Sprintf("%d agent problem(s) that block loading or silently change behavior: %s", len(blocking), strings.Join(blocking, "; ")),
-			"Fix the reported frontmatter fields (or remove the stale file), then run 'envctl commandcode'",
-		))
-		return
-	}
-
-	if len(advisories) > 0 {
-		addDiag(entity.Info(
-			"CommandCode",
-			"Agents",
-			fmt.Sprintf("%d note(s) on otherwise valid agents: %s", len(advisories), strings.Join(advisories, "; ")),
-			"informational: compare with the installed CommandCode version before changing anything",
-		))
-		return
-	}
-
-	addDiag(entity.OK(
-		"CommandCode",
-		"Agents",
-		fmt.Sprintf("%d custom agent definition(s) valid", valid),
-	))
-}
-
 // auditSkillsContentParity verifies every embedded skill source file
 // byte-for-byte against the deployed tree. The frontmatter audit cannot see
 // content drift (a stale deploy or a hand edit with valid frontmatter passes
 // it), so without this a tree that never converged stays green. Files the
 // sources don't declare (backups, local additions) are ignored: only the
 // managed set is audited.
-func (uc *DoctorAuditUseCase) auditSkillsContentParity(system, skillsDir string, addDiag func(entity.Diagnostic)) {
+func (uc *DoctorAuditUseCase) auditSkillsContentParity(skillsDir string, addDiag func(entity.Diagnostic)) {
 	if !uc.fsManager.Exists(skillsDir) {
 		return // the tree check owns a missing directory
 	}
@@ -469,7 +271,7 @@ func (uc *DoctorAuditUseCase) auditSkillsContentParity(system, skillsDir string,
 			suffix = fmt.Sprintf(" and %d more", len(bad)-5)
 		}
 		addDiag(entity.Warn(
-			system,
+			"Skills",
 			"Skills content",
 			fmt.Sprintf("%d of %d skill file(s) differ from the embedded sources: %s%s", len(bad), checked, strings.Join(shown, ", "), suffix),
 			"run 'envctl run skills' to re-sync",
@@ -477,7 +279,7 @@ func (uc *DoctorAuditUseCase) auditSkillsContentParity(system, skillsDir string,
 		return
 	}
 	addDiag(entity.OK(
-		system,
+		"Skills",
 		"Skills content",
 		fmt.Sprintf("%d skill file(s) match the embedded sources", checked),
 	))

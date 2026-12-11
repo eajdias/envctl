@@ -1,15 +1,14 @@
 # SSH e infra
 
-> **Fronteira:** isto é *operar o que já existe*. Criar/auditar máquina é da skill
-> `envctl`; provisionar serviço de um repo é do repo.
+> **Fronteira:** isto é *operar o que já existe*. Criar/auditar máquina é do
+> repo `envctl`; provisionar serviço de um repo é do repo.
 
 ## Chaves e acesso
 
 - Uma chave por destino, com ACL restrita (`chmod 600`, diretório `700`); nunca chave
   compartilhada entre ambientes.
-- Cadastre servidor com `ssh-manager` e mantenha o inventário **local**
-  (`~/.config/opencode/extras/ssh_servers.md`). IP, usuário e caminho de chave nunca
-  entram no git — o histórico preserva PII para sempre.
+- Cadastre cada destino no inventário **local** (`~/.ssh/config`); IP, usuário e
+  caminho de chave nunca entram no git — o histórico preserva PII para sempre.
 - `ssh` interativo lento em reconexão: multiplexing no `~/.ssh/config` do cliente
   (`ControlMaster auto`, `ControlPath ~/.ssh/cm-%r@%h:%p`, `ControlPersist 10m`).
 
@@ -26,11 +25,6 @@
 - Status e inventário via JSON; `serve`/`funnel` expõem porta — confirme se é tailnet
   ou internet antes de usar.
 - Exit node muda o roteamento da máquina inteira: documente e reverta.
-
-## Syncthing
-
-- **Nunca edite `config.xml` na mão**: quebra encoding e o boot do parser. Use a REST
-  API com header de API key; padrão é add de folder → rescan → conferir conflito.
 
 ## Regras que evitam erro
 

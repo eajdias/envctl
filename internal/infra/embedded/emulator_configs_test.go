@@ -29,8 +29,9 @@ func TestShellManifestDeclaresEmulatorConfigs(t *testing.T) {
 		"~/.config/duckstation/settings.ini":     "Renderer = Vulkan",
 		"~/.config/azahar-emu/qt-config.ini":     "graphics_api=2",
 		"~/.config/eden/qt-config.ini":           "backend=1",
-		"~/.config/Vita3K/config.yml":            "backend-renderer: Vulkan",
 		"~/.config/Cemu/settings.xml":            "<api>1</api>",
+		"~/.config/snes9x/snes9x.conf":           "SRAMDirectory",
+		"~/.config/RMG/mupen64plus.cfg":          "SaveSRAMPath",
 	}
 
 	seeded := make(map[string]string)

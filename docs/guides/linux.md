@@ -29,7 +29,7 @@ envctl run mise
 # Apenas configurações de shell (.bashrc, aliases, git configs)
 envctl run shell
 
-# Apenas extração e validação das 12 skills de agentes
+# Apenas extração e validação das 10 skills de agentes
 envctl run skills
 
 # Auditoria completa do ambiente

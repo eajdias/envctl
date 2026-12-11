@@ -13,23 +13,23 @@ import (
 	"github.com/eajdias/envctl/internal/domain/entity"
 )
 
-// gamingKernelParams are the performance kernel parameters the gaming stack
-// expects on /proc/cmdline. mitigations=off is deliberately NOT managed here:
-// it is a Spectre/Meltdown trade-off that stays a manual, approved decision.
-var gamingKernelParams = []string{"preempt=full", "split_lock_detect=off", "zswap.enabled=0"}
+// gamingKernelParams are the performance kernel parameters the managed
+// workstation runs (verified /proc/cmdline, ambiente-desktop-cachyos
+// 02-kernel-energia). mitigations=off and amdgpu.ppfeaturemask are
+// deliberately NOT managed here: they are the --with-tuning-arriscado gate
+// in desktop tuning, never a gaming default.
+var gamingKernelParams = []string{"transparent_hugepage=madvise", "pcie_aspm.policy=performance", "usbcore.autosuspend=-1", "nowatchdog"}
 
-// gamingAMDKernelParams are the GPU parameters that only make sense on an AMD
-// host. They are required only when the amdgpu module is loaded, so an Intel
-// or NVIDIA machine never warns about them. Kept out of gamingKernelParams on
-// purpose: that list must stay hardware-agnostic.
+// gamingAMDKernelParams are checked informationally only: ppfeaturemask
+// unlocks OverDrive and stays behind --with-tuning-arriscado, so absence is
+// context, never a warning.
+var gamingAMDKernelParams = []string{"amdgpu.ppfeaturemask=0xffffffff"}
 
-var gamingAMDKernelParams = []string{"amdgpu.runpm=0", "amdgpu.aspm=0", "pcie_aspm=off", "amdgpu.gpu_recovery=0"}
-
-// gamingPanicParams are the panic-stability parameters the managed
-// workstation uses (oops=panic turns an oops into a panic instead of killing
-// the process; panic=10 bounds the reboot loop). They are a deliberate
-// stability choice, not a performance prerequisite, so their absence is
-// reported as informational and never as a warning.
+// gamingPanicParams are OPTIONAL panic-stability parameters (oops=panic
+// turns an oops into a panic instead of killing the process; panic=10
+// bounds the reboot loop). The managed workstation does NOT run them and
+// gaming provisioning does not add them; the doctor reports their absence
+// as informational context only, never as a warning.
 
 var gamingPanicParams = []string{"oops=panic", "panic=10"}
 
@@ -41,9 +41,12 @@ func amdgpuModulePresent(moduleDir string) bool {
 	return err == nil && info.IsDir()
 }
 
-// gamingServices are the daemons the gaming stack needs active.
-
-var gamingServices = []string{"scx_loader", "lactd", "ananicy-cpp", "power-profiles-daemon"}
+// gamingServices are the daemons the gaming stack needs active. scx_lavd is
+// the scheduler itself (the managed workstation runs it directly, not via
+// scx_loader); ananicy-cpp is deliberately absent: on the 4C/8T host its
+// default rules gave the whole session negative nice and caused stutter
+// (ambiente-desktop-cachyos decision 22/11), so disabled is the correct state.
+var gamingServices = []string{"scx_lavd", "power-profiles-daemon"}
 
 // pendingPacnewFiles returns the .pacnew files under an /etc tree, relative to
 // it and sorted. pacman writes these when a package ships a config the admin
@@ -117,18 +120,6 @@ func missingGamingConfKeys(data []byte) []string {
 
 const ananicyTypesMarker = "/etc/ananicy.d/00-types.types"
 
-// lactConfigPath is the LACT GPU control daemon config. The fan curve is a
-// manual, privileged decision (and the GPU id varies per machine), so the
-// audit only reports whether the config exists — never its content, and never
-// auto-fix.
-
-const lactConfigPath = "/etc/lact/config.yaml"
-
-// scxLoaderConfigPath is the sched_ext loader config. The scheduler choice is
-// a manual decision; the audit only reports presence.
-
-const scxLoaderConfigPath = "/etc/scx_loader/config.toml"
-
 // kwinrcConfigPath is the KDE compositor config in the user profile. The
 // fullscreen compositing bypass is what removes stutter in games on the
 // validated Polaris host.
@@ -179,8 +170,9 @@ var gamingEmulatorConfigs = []emulatorConfigCheck{
 	{target: "emulator-config duckstation", path: "~/.config/duckstation/settings.ini", key: "Renderer = Vulkan"},
 	{target: "emulator-config azahar", path: "~/.config/azahar-emu/qt-config.ini", key: "graphics_api=2"},
 	{target: "emulator-config eden", path: "~/.config/eden/qt-config.ini", key: "backend=1"},
-	{target: "emulator-config vita3k", path: "~/.config/Vita3K/config.yml", key: "backend-renderer: Vulkan"},
 	{target: "emulator-config cemu", path: "~/.config/Cemu/settings.xml", key: "<api>1</api>"},
+	{target: "emulator-config snes9x", path: "~/.config/snes9x/snes9x.conf", key: "SRAMDirectory"},
+	{target: "emulator-config rmg", path: "~/.config/RMG/mupen64plus.cfg", key: "SaveSRAMPath"},
 }
 
 // configHasKey reports whether data contains line containing key, ignoring
@@ -333,11 +325,11 @@ func (uc *DoctorAuditUseCase) auditGamingTuning(ctx context.Context, addDiag fun
 		))
 	}
 	if !uc.fsManager.Exists(ananicyTypesMarker) {
-		addDiag(entity.Warn(
+		addDiag(entity.Info(
 			"Gaming",
 			"ananicy-rules",
-			"ananicy-cpp has no ruleset; the daemon runs but every process gets the default priority",
-			"run 'envctl run gaming' to install cachyos-ananicy-rules (the ananicy-cpp daemon alone ships zero rules)",
+			"ananicy ruleset absent (ananicy-cpp stays disabled on this hardware by design)",
+			"run 'envctl run gaming' to install cachyos-ananicy-rules if you enable ananicy-cpp",
 		))
 	} else {
 		addDiag(entity.OK(
@@ -352,7 +344,7 @@ func (uc *DoctorAuditUseCase) auditGamingTuning(ctx context.Context, addDiag fun
 				"Gaming",
 				"sched_ext",
 				fmt.Sprintf("sched_ext state is '%s', scx schedulers are inert", state),
-				"run 'systemctl enable --now scx_loader' in your own terminal (password required)",
+				"run 'systemctl enable --now scx_lavd' in your own terminal (password required)",
 			))
 		} else {
 			addDiag(entity.OK(
@@ -374,20 +366,19 @@ func (uc *DoctorAuditUseCase) auditGamingTuning(ctx context.Context, addDiag fun
 			addDiag(entity.OK(
 				"Gaming",
 				"kernel cmdline",
-				"Performance parameters present (preempt, split_lock, zswap)",
+				"Performance parameters present (THP madvise, ASPM policy, USB autosuspend off, nowatchdog)",
 			))
 		}
 
-		// The AMD parameters are only required where the driver is present:
-		// on Intel or NVIDIA there is nothing to configure and nothing to warn
-		// about, so the check stays silent instead of reporting a false gap.
+		// ppfeaturemask is informational by design: unlocking OverDrive is
+		// the --with-tuning-arriscado decision, so absence is context.
 		if amdgpuModulePresent("/sys/module/amdgpu") {
 			if missing := missingCmdlineParams(string(data), gamingAMDKernelParams); len(missing) > 0 {
-				addDiag(entity.Warn(
+				addDiag(entity.Info(
 					"Gaming",
 					"kernel cmdline (amdgpu)",
-					fmt.Sprintf("Missing AMD GPU parameters: %s", strings.Join(missing, ", ")),
-					"edit KERNEL_CMDLINE in /etc/default/limine, run 'limine-update' and reboot (password required; see docs/guides/cachyos-gaming.md)",
+					fmt.Sprintf("Optional AMD GPU parameters not set: %s", strings.Join(missing, ", ")),
+					"optional: ppfeaturemask unlocks OverDrive for manual mclk tests; apply only with `run desktop --with-tuning-arriscado`",
 				))
 			} else {
 				addDiag(entity.OK(
@@ -490,34 +481,6 @@ func (uc *DoctorAuditUseCase) auditGamingTuning(ctx context.Context, addDiag fun
 	// scheduler choice and the compositor bypass are manual decisions (root or
 	// reboot required), so absence is context, not a health problem. Presence
 	// of the file means the owner did the manual step.
-	if !uc.fsManager.Exists(lactConfigPath) {
-		addDiag(entity.Info(
-			"Gaming",
-			"lact-config",
-			"/etc/lact/config.yaml missing (no fan curve or power tuning applied)",
-			"manual: set the fan curve in LACT (lact gui) — optional, see docs/guides/cachyos-gaming.md",
-		))
-	} else {
-		addDiag(entity.OK(
-			"Gaming",
-			"lact-config",
-			"LACT config present (fan curve/tuning applied)",
-		))
-	}
-	if !uc.fsManager.Exists(scxLoaderConfigPath) {
-		addDiag(entity.Info(
-			"Gaming",
-			"scx-loader-config",
-			"/etc/scx_loader/config.toml missing (scheduler stayed at the package default)",
-			"manual: choose the scheduler in /etc/scx_loader/config.toml — optional, see docs/guides/cachyos-gaming.md",
-		))
-	} else {
-		addDiag(entity.OK(
-			"Gaming",
-			"scx-loader-config",
-			"scx_loader config present (scheduler chosen)",
-		))
-	}
 	if data, err := uc.fsManager.ReadFile(kwinrcConfigPath); err != nil || !kwinrcCompositingEnabled(data) {
 		addDiag(entity.Info(
 			"Gaming",

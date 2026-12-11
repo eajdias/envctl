@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# notebook-health-check — port of 09-manutencao/health-check.sh from
+# ambiente-notebook (note-server, verified 19-21/11/2026).
+# READ-ONLY. Tudo OK = servidor integro. Rode NO NOTEBOOK.
+# Deployed by `envctl run shell` to ~/.local/bin (executable).
+fail=0
+check() { if [ "$2" = 0 ]; then echo "OK   $1"; else echo "FAIL $1"; fail=$((fail+1)); fi; }
+echo "== CPU destravado =="
+if command -v rdmsr >/dev/null 2>&1; then
+  sudo modprobe msr 2>/dev/null || true
+  par=0
+  for dev in /dev/cpu/[0-9]*; do
+    cur=$(sudo rdmsr -p "${dev##*/cpu/}" 0x1FC 2>/dev/null || echo "erro")
+    echo "INFO MSR_0x1FC=$cur"; case "$cur" in *[13579bdfBDF]) par=1;; esac
+  done
+  check 'MSR par (BD PROCHOT off)' $par
+else echo "FAIL msr-tools ausente"; fail=$((fail+1)); fi
+[ "$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 2>/dev/null)" = "1500000" ]; check 'scaling_max 1,5GHz' $?
+for u in disable-bd-prochot.service disable-bd-prochot-resume.service; do systemctl is-enabled --quiet "$u" 2>/dev/null; check "$u enabled" $?; done
+systemctl is-enabled --quiet disable-bd-prochot-monitor.timer 2>/dev/null; check 'monitor.timer enabled' $?
+systemctl is-active --quiet disable-bd-prochot-monitor.timer 2>/dev/null; check 'monitor.timer active' $?
+echo "== sistema =="
+systemctl --failed --no-legend 2>/dev/null | grep -q .; [ $? -ne 0 ]; check 'sem units failed' $?
+[ "$(df / --output=pcent 2>/dev/null | tail -1 | tr -dc 0-9)" -lt 85 ]; check '/ abaixo de 85%' $?
+sudo smartctl -H /dev/sda 2>/dev/null | grep -q PASSED; check 'SMART PASSED' $?
+dmesg 2>/dev/null | grep -qiE 'I/O error|ata[0-9].*reset'; [ $? -ne 0 ]; check 'sem erro de I/O' $?
+systemctl is-enabled --quiet sshd 2>/dev/null; check 'sshd enabled' $?
+systemctl is-active --quiet sshd 2>/dev/null; check 'sshd active' $?
+sudo ufw status 2>/dev/null | grep -q 'Status: active'; check 'ufw active' $?
+[ "$(cat /sys/class/power_supply/AC0/online 2>/dev/null)" = "1" ]; check 'na tomada (AC0=1)' $?
+ls /sys/class/power_supply/ 2>/dev/null | grep -q '^BAT'; [ $? -ne 0 ]; check 'sem bateria (esperado)' $?
+command -v opencode >/dev/null 2>&1; check 'opencode instalado' $?
+echo "INFO temp=$(sensors 2>/dev/null | awk '/Package id 0/{gsub(/[+°C]/,"",$4); print $4}')C load=$(cut -d' ' -f1 /proc/loadavg) mem_livre=$(free -m | awk '/Mem:/{print $7}')MB"
+echo "----------------"; [ $fail -eq 0 ] && echo "RESULTADO: TUDO OK" || echo "RESULTADO: $fail FAIL(s)"
+exit $fail

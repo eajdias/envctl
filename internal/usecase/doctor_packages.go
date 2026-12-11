@@ -209,20 +209,15 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 			{"mise", "mise dev-tool manager"},
 			{"node", "Node.js (via mise)"},
 			{"opencode", "OpenCode CLI"},
-			{"cmdc", "CommandCode CLI"},
 			{"gh", "GitHub CLI"},
 			{"delta", "git-delta pager"},
 			{"yq", "yq YAML/JSON processor"},
 			{"uv", "uv Python package manager"},
 			{"ruff", "ruff linter (via uv)"},
 			{"fd", "fd (fdfind symlink)"},
-			{"stylelint", "Stylelint CSS/SCSS linter (via npm)"},
-			{"golangci-lint", "golangci-lint (CI lint gate, used by envctl-verify)"},
-			{"bun", "Bun JS/TS runtime (browser CLI/MCP launcher via bunx)"},
-			{"playwright-chromium", "Playwright CLI bundled Chromium (deterministic automation via CLI installer)"},
+			{"golangci-lint", "golangci-lint (CI lint gate)"},
 			{"go", "Go programming language SDK"},
 			{"fzf", "fzf (built-in directory walker)"},
-			{"hadolint", "hadolint (Dockerfile linter)"},
 		}
 
 		// fzf needs to be new enough to own its directory walker (0.47+):
@@ -237,6 +232,16 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 			fzfVersion = strings.TrimSpace(string(out))
 		}
 		for _, t := range bootstrapTools {
+			// Arch ownership (30/11/2026): pacman owns Node/Go; mise is not
+			// expected there, so its absence is context, never a warning.
+			if entity.DetectedPlatform().Family == entity.DistroArch && (t.name == "mise" || t.name == "node") {
+				addDiag(entity.Info(
+					"LinuxBootstrap",
+					t.desc,
+					"Skipped on Arch (pacman owns Node/Go; Python via uv)",
+				))
+				continue
+			}
 			found := false
 			if t.name == "fzf" {
 				found = fzfHasWalker(fzfVersion)
@@ -297,10 +302,3 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 		}
 	}
 }
-
-// auditCommandCodeAgents validates every custom agent definition under
-// <ccConfigDir>/agents, so a broken file cannot silently disable delegation.
-// Two failure shapes are covered: a file that does not load at all (missing or
-// mismatched frontmatter name) and a file that loads with a schema value the
-// runtime will ignore, which quietly strips the agent of capabilities.
-// Reserved names are skipped: CommandCode owns those and ignores a custom file.

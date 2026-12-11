@@ -23,22 +23,22 @@ camada). Todos os números vêm dos manifestos e do código — se divergirem, u
 | :--- | :--- | :--- | :--- |
 | Gerenciadores | winget · mise · npm | apt · mise · npm | **pacman · paru (AUR)** · mise · npm |
 | Pacotes declarados (aplicáveis) | ver `manifests/packages.yaml` (fonte; filtrado por OS/distro via `os`) | ver `manifests/packages.yaml` | ver `manifests/packages.yaml` |
-| **Fase 0: provedores (`run providers`)** | instalador oficial V2 PowerShell (`~/.local/bin`) + npm (`command-code`), atualizados quando o canal permite | instalador oficial V2 (`~/.opencode/bin`) + npm | pacman (`opencode`, `paru`) + npm (`command-code`) |
-| Bootstrap de toolchain (`run bootstrap`) | não usa (winget/mise cobrem) | 17 passos: mise+Node+pnpm, bun, Playwright, opencode CLI, cmdc CLI, gh, delta, yq, uv, ruff, stylelint, golangci-lint, fd, **paru**, Go, PATH | idem, mas OpenCode usa o mesmo `pacman` injetado; **fd via pacman** e **paru via repo do CachyOS** (Arch puro: AUR) |
+| **Fase 0: provedores (`run providers`)** | instalador oficial V2 PowerShell (`~/.local/bin`), atualizado quando o canal permite | instalador oficial V2 (`~/.opencode/bin`) | pacman (`opencode`, `paru`); no Arch o mise é ignorado (pacman é dono de Node/Go, Python via uv) |
+| Bootstrap de toolchain (`run bootstrap`) | não usa (winget/mise cobrem) | passos: mise+Node+pnpm (não-Arch), opencode CLI, gh, delta, yq, uv (+python latest), ruff, golangci-lint, fd, **paru**, Go, PATH | idem, mas OpenCode usa o mesmo `pacman` injetado; **fd via pacman** e **paru via repo do CachyOS** (Arch puro: AUR) |
 | Shell alvo da persistência | PowerShell 7 (perfil) + WSL | `.profile` + `.bashrc` | `.profile` + `.bashrc` + **fish (`set -gx`)** |
 | Variáveis de ambiente | 2 | 2 | 2 |
 | Configs aplicáveis | ver `manifests/shell.yaml` (fonte; `MatchesOS` por distro) | ver `manifests/shell.yaml` | ver `manifests/shell.yaml` |
 | Diretórios | 15 (12 + 3 só-Windows) | 13 (12 + 1 só-Linux) | 13 |
 | Git global | 6 (4 + 2 win-only) | 4 | 4 |
-| Skills por agente | **12** (portáteis) | **12** (portáteis) | **12** (portáteis) |
+| Skills por agente | **10** (portáteis) | **10** (portáteis) | **10** (portáteis) |
 | Editor/IDE | **Cursor** (`Anysphere.Cursor` via winget) | — (servidor, sem GUI) | **Cursor** (`cursor-bin` via paru; CachyOS já traz o Chaotic-AUR) |
-| Tweaks de registro / módulos | **8** (6 DWord: `long-paths`, `developer-mode`, `explorer-show-ext`, `explorer-show-hidden`, `dark-mode-apps`, `dark-mode-system`; 2 `PSModule`: `PSScriptAnalyzer`, `Pester`) + debloat no perfil **`run windows`** (99 em `debloat_windows.yaml`: 12 telemetria + 12 privacidade + 14 gaming-win + 34 Appx + 9 serviços `Disabled` + 11 serviços `Manual` + 4 startup entries + OneDrive + Teredo + 2 power + Binary UserPreferencesMask; tipos `Command`/`Onedrive`/`Binary` no automático) | — | — |
-| Extras (`run extras` / `--with-extras`) | 15 opcionais winget (Brave, Obsidian, Steam, Tailscale, VLC, ONLYOFFICE, Syncthing, Moonlight, WinSCP, Wireshark, Nmap, Termius, TreeSize, BCUninstaller, LockHunter) | — | 12 opcionais pacman (brave-origin-bin, obsidian, onlyoffice-bin, vlc, transmission-qt, picard, rustdesk-bin, anydesk-bin, tailscale, boosteroid, alacritty, mpv) |
+| Tweaks de registro / módulos | **8** (6 DWord: `long-paths`, `developer-mode`, `explorer-show-ext`, `explorer-show-hidden`, `dark-mode-apps`, `dark-mode-system`; 2 `PSModule`: `PSScriptAnalyzer`, `Pester`) + debloat no perfil **`run windows`** (100 em `debloat_windows.yaml`: 12 telemetria + 12 privacidade + 14 gaming-win + 34 Appx + 10 serviços `Disabled` + 11 serviços `Manual` + 4 startup entries + OneDrive + Teredo + 2 power + Binary UserPreferencesMask; tipos `Command`/`Onedrive`/`Binary` no automático) | — | — |
+| Extras (`run extras` / `--with-extras`) | 15 opcionais winget (Brave, Obsidian, Steam, Tailscale, VLC, ONLYOFFICE, Syncthing, Moonlight, WinSCP, Wireshark, Nmap, Termius, TreeSize, BCUninstaller, LockHunter) | — | 13 opcionais Arch (9 pacman: brave-origin-bin, obsidian, onlyoffice-bin, vlc, transmission-qt, picard, tailscale, alacritty, mpv; 4 paru AUR-only: rustdesk-bin, anydesk-bin, boosteroid, vacuumtube-bin) |
 | Gaming (`run gaming`) | — | — | pacman + paru (40 pkgs: `cachyos-settings` + ruleset do ananicy, Steam, Proton CachyOS, gamescope, MangoHud, emuladores, lact, scx) + presets seed + doctor Gaming |
 | Temp padrão (ENVCTL_TEMP) | `C:\temp` | `/temp` | `/temp` |
 | Atualização de toolchain (`envctl update`) | `mise` (runtimes + ferramentas via backend npm) · `uv tool` (Python) — **aplica sem perguntar**, `--dry-run` faz o preview | `uv tool` (Python) · `mise` | idem desktop |
 | — | **Gerenciadores de SO nunca automatizados**: atualizar subconjunto via `pacman -S` é *partial upgrade*, que o Arch proíbe; `apt`/`winget` seguem o update do SO |
-| Quality gates (`envctl-verify`, invocação explícita) | ✓ (advisory lint + blocking tests) | ✓ (advisory lint + blocking tests) | ✓ (advisory lint + blocking tests) |
+| Verificação (comandos do projeto + CI, sem verificador universal) | ✓ | ✓ | ✓ |
 
 **Escopo por subsistema:** `run winget`/`run tweaks`/`run debloat` são Windows-only; `run apt` é
 Debian/Ubuntu; `run pacman`/`run paru`/`run gaming` são Arch; `run bootstrap` é Linux
@@ -53,9 +53,8 @@ provisionamento, para uma máquina nova chegar aos agentes sem passo manual (e p
 
 | Etapa | O que faz | Detalhe |
 | :--- | :--- | :--- |
-| mise | instala se faltar | Linux: `https://mise.run` · Windows: `winget` `jdx.mise`. Sem `mise self-upgrade` no fluxo: atualizar = rodar o instalador |
+| mise | instala se faltar (não-Arch) | Linux não-Arch: `https://mise.run` · Windows: `winget` `jdx.mise`. No Arch é ignorado (pacman dono). Sem `mise self-upgrade` no fluxo: atualizar = rodar o instalador |
 | Runtime Node | garante um default | Usa o **mesmo spec do manifesto** (`mise use -g node@…`), para os dois não divergirem |
-| `command-code` (`cmdc`) | instala/atualiza via mise (backend npm) | Compara a versão instalada com o `latest` do npm; `mise install npm:<pkg>` resolve o pacote e `mise use -g` o ativa (sem o pin, o registro fica `installed` mas `active: false` e o shim não entra no PATH — assimetria #28), então "faltando" e "desatualizado" são o mesmo comando |
 | `opencode` | instala/atualiza para **v2** se faltar ou se encontrar um v1 user-local; **nunca** por npm; atualiza **dentro do major** quando o canal oficial avança (2.0.15 → 2.0.23) | Arch: pacote `extra` (binário do sistema não é sombreado) · Windows: instalador oficial V2 PowerShell (zip → `~/.local/bin`) · demais: instalador oficial V2 (`~/.opencode/bin`). No Windows o caminho de upgrade é **o instalador PS** — `opencode upgrade --method curl` quebra (bash path mangling) |
 
 **Regra que a fase 0 respeita:** o envctl substitui binários que são dele
@@ -72,58 +71,43 @@ antigos e CachyOS de Arch genérico. Exemplo real: `cursor-bin` é `os: arch` co
 `type: paru`, então só é tocado em Arch — em Ubuntu o gerenciador paru nem é consultado.
 O comando `run performance` é aplicado pelos perfis `run vps`/`run cachyos` (standalone continua disponível): Ubuntu 24.04+ pode instalar zram e aplicar o
 sysctl drop-in; CachyOS apenas garante `zram-generator` sem sobrescrever o tuning existente.
+O comando `run desktop --profile X --with-*` (ver `guides/cachyos-desktop.md`) é o plano adaptativo dos 3 kits
+(desktop-atual/generico, notebook-alta/baixa, windows-dev): sem flag ele só valida e relata (nunca provisiona);
+cada categoria (`games/dev/performance/media/browser/rede/emuladores/servicos`) é opt-in com `--dry-run`.
 
 ---
 
 ## 2. Por Provedor de Agente
 
-| Dimensão | OpenCode | CommandCode |
-| :--- | :--- | :--- |
-| Diretório | `~/.config/opencode` | `~/.commandcode` |
-| Arquivos declarados | **7** por host em `~/.config/opencode` (8 linhas em `shell.yaml`; variantes por OS colapsam em 1 arquivo) | **8** por host em `~/.commandcode` |
-| Config principal | `opencode.json` (base única; `shell: pwsh` injetado no deploy Windows) | `settings.json` (permissões + hooks) |
-| Regras globais | `AGENTS.md` (win/linux) | `AGENTS.md` (win/linux) |
-| Índice de consulta | `SKILL-INDEX.md` + `REFERENCE.md` | `SKILL-INDEX.md` |
-| MCP | seção `mcp` no `opencode.json` (busca web **exa → brave (fallback, disabled) → `websearch` nativo** — chaves via `{file:~/.config/opencode/secrets/*.key}`; context7; ssh-manager + chrome-devtools disabled) | `mcp.json` (busca **brave → exa → `web_search` nativo**; context7; chrome-devtools + ssh-manager disabled) |
-| Plugins | 1 (goal-plugin only; `dcp.jsonc` removido do provisioning em 2026-09-22 — YAGNI) | — |
-| Contexto / pruning | nativo (`compaction` do v2; DCP removido) | — |
-| Memória | seeds `lessons.md` + `patterns.md`, dir `memory` | memória vive no `AGENTS.md` (**merge-managed**: bloco `envctl:managed` sobrescrito, bloco `envctl:user` preservado); dir `memory` é limpo |
-| Agentes custom | `review` (primary) + `planner`, `reviewer`, `verifier`, `docs-writer`, `memory-keeper` (subagent dispatchable, read-only por design) + `plan` (regra de `spec-agent/**` no built-in) | `agents/`: `code-reviewer`, `verifier`, `docs-writer`, `memory-keeper` (4 dispatchable) |
-| Permissões | no `opencode.json` | `settings.json`: 12 allow · 6 ask · 4 deny |
-| Hooks | — | `Stop` → `envctl-verify --hook` |
-| Skills (destino) | `~/.config/opencode/skills` | `~/.commandcode/skills` |
-| Validação de skill no doctor | **frontmatter + contagem vs manifesto + orçamento do catálogo** | **frontmatter + contagem vs manifesto + orçamento do catálogo** |
-| Validação de agente no doctor | **Config shape**: raiz `agent`/`permission`, mode, `description` em dispatchable, actions `bash`/`task`, campos legacy V1 por agente | **Agents**: `name == filename`, nome não reservado, description não vazia, schema do frontmatter (`tools`/`model`/`reasoningEffort`/`maxTurns`/`permissionMode`/`background`/`showOutput`) |
-| Diretórios criados | 4 (skills, memory, secrets 0700, extras) | 2 (skills, agents) |
-| Cleanup dedicado | 4 entradas | 6 entradas |
-| IDE integration | — (diagnósticos via lint/typecheck no v2) | VS Code / Cursor / Windsurf via `/ide` |
+> O CommandCode foi removido do envctl em 30/11/2026 por decisão do dono
+> (uso descontinuado): sem CLI, sem configs em `~/.commandcode`, sem doctor
+> dedicado. As assimetrias históricas da §3 que o mencionam ficam como
+> registro do passado.
 
-#### Pareamento de prompts por papel (trava, sem geração)
-
-Os prompts canônicos por papel existem nos dois formatos, que são
-incompatíveis entre si (OpenCode: JSON com `system`/`permissions[]`;
-CommandCode: md com frontmatter) — por isso um **não** é gerado do outro;
-o pareamento abaixo é só documentado e travado por teste:
-
-| Papel | OpenCode (`configs/opencode.json`) | CommandCode (`configs/commandcode/agents/`) |
-| :--- | :--- | :--- |
-| review | `agents.review` + `agents.reviewer` (`review` é primary; `reviewer` é o dispatchable) | `code-reviewer.md` (`review` é nome reservado do runtime, daí o rename) |
-| verifier | `agents.verifier` | `verifier.md` |
-| docs-writer | `agents.docs-writer` | `docs-writer.md` |
-| memory-keeper | `agents.memory-keeper` | `memory-keeper.md` |
-
-Travas (não unificar sem adaptador de formato):
-`TestShippedOpenCodeTemplatesHaveNativeShape` (shape nativo V2),
-`TestOpenCodeConfigTemplates` (inclui a chave `shell` por OS) e
-`TestShippedCommandCodeAgentTemplatesMatchSchema` (schema do frontmatter).
-
-### Checks do `doctor` por provedor
-
-| Provedor | Checks |
+| Dimensão | OpenCode |
 | :--- | :--- |
-| OpenCode | `AGENTS.md (global rules)` · `Config file references` (refs `{file:...}` do `opencode.json`) · `Config shape` (V2: sem `agent`/`permission` legacy, sem ações `bash`/`task`, subagent com `description`) · `Database` (tamanho + páginas livres do `opencode.db`) · `Tool Output` (diretório) · `Skills` (frontmatter + contagem) |
-| CommandCode | `CommandCode CLI` · `~/.commandcode/` · `Settings` (JSON válido) · `MCP config` (JSON válido) · `Agents` (frontmatter `name` == arquivo **e** schema documentado: `tools`/`disallowedTools`, `permissionMode`, `maxTurns`, `background`, `showOutput`, `model`; `agent`/`agent_output` em `tools` = WARN) · `Skills` (frontmatter + contagem) |
-| Ambos | `Verify` (verificador deployado + ausência de hooks globais legados) · `Git` · `git worktree` (parse de `--porcelain`: `prunable` = WARN, `locked` = INFO, nunca auto-poda) · `TempFolder` |
+| Diretório | `~/.config/opencode` |
+| Arquivos declarados | **7** por host em `~/.config/opencode` (8 linhas em `shell.yaml`; variantes por OS colapsam em 1 arquivo) |
+| Config principal | `opencode.json` (base única; `shell: pwsh` injetado no deploy Windows) |
+| Regras globais | `AGENTS.md` (win/linux/arch) |
+| Índice de consulta | `SKILL-INDEX.md` + `REFERENCE.md` |
+| MCP | seção `mcp` no `opencode.json` (único provisionado: `browse` local; demais MCPs de busca descontinuados em 30/11/2026) |
+| Plugins | 1 (goal-plugin only; `dcp.jsonc` removido do provisioning em 2026-09-22 — YAGNI) |
+| Contexto / pruning | nativo (`compaction` do v2; DCP removido) |
+| Memória | seeds `lessons.md` + `patterns.md`, dir `memory` |
+| Agentes custom | `review` (primary) + `planner`, `reviewer`, `verifier`, `docs-writer`, `memory-keeper` (subagent dispatchable, read-only por design) + `plan` (regra de `spec-agent/**` no built-in) |
+| Permissões | no `opencode.json` |
+| Hooks | — |
+| Skills (destino) | `~/.config/opencode/skills` |
+| Validação de skill no doctor | **frontmatter + contagem vs manifesto** |
+| Validação de agente no doctor | **Config shape**: raiz `agent`/`permission`, mode, `description` em dispatchable, actions `bash`/`task`, campos legacy V1 por agente |
+| Diretórios criados | 4 (skills, memory, secrets 0700, extras) |
+| Cleanup dedicado | 4 entradas |
+| IDE integration | — (diagnósticos via lint/typecheck no v2) |
+
+### Checks do `doctor` do OpenCode
+
+`AGENTS.md (global rules)` · `Config file references` (refs `{file:...}` do `opencode.json`) · `Config shape` (V2: sem `agent`/`permission` legacy, sem ações `bash`/`task`, subagent com `description`) · `Database` (tamanho + páginas livres do `opencode.db`) · `Tool Output` (diretório) · `Skills` (frontmatter + contagem) · `Verify` (verificador deployado + ausência de hooks globais legados) · `Git` · `git worktree` (parse de `--porcelain`: `prunable` = WARN, `locked` = INFO, nunca auto-poda) · `TempFolder`
 
 ---
 
@@ -173,7 +157,7 @@ Levantamento do que o `envctl` provisiona hoje contra as stacks de uso real.
 | PowerShell / CMD | PowerShell 7 (winget) · **PSScriptAnalyzer + Pester** (módulos, `type: PSModule` no `windows.yaml`) | — |
 | Bash | bash, `shellcheck`, **`shfmt`** | — |
 | Fish | `fish` (pacman) | — (`fish_indent` vem com o fish) |
-| Python | `uv`, **`ruff`** (lint+format), **`pyright`** (type checker), **`pytest`**, pip (fallback) | type checker estrito de CI é por projeto: `envctl-verify` roda `mypy` só onde o projeto tem config `[mypy]` e o binário (venv/`uv`/PATH) |
+| Python | `uv`, **`ruff`** (lint+format), **`pyright`** (type checker), **`pytest`**, pip (fallback) | type checker estrito de CI é por projeto: rode `mypy` só onde o projeto tem config `[mypy]` e o binário (venv/`uv`/PATH); o CI confirma |
 | Go | `go`, `gofmt`/`go vet`, `golangci-lint` | — |
 | TS/JS (Nest/Next) | `node`, `pnpm`, `typescript` (**`tsc`**), `prettier` | — (eslint global não é provisionado de propósito: plugins resolvem do `node_modules` do projeto) |
 | CSS/HTML | `stylelint` | — |
@@ -250,7 +234,7 @@ Levantamento do que o `envctl` provisiona hoje contra as stacks de uso real.
 4. Declare o `check_command` no manifesto para o `doctor` auditar a presença naquela plataforma.
 
 **Sempre**: `gofmt`/`go build`/`go vet`/`go test` + `golangci-lint run --new-from-rev=origin/main`
-antes do push. O `envctl-verify` cobre os sete automaticamente: findings de lint/formatação são advisories, enquanto builds, vets, testes e comandos explícitos são bloqueantes.
+antes do push. O CI é o gate autoritativo com os mesmos checks; localmente rode os comandos da stack diretamente — lint nos arquivos tocados, type checks/testes no repo inteiro (ver [verification.md](verification.md)).
 
 
 ## Performance profile: `ubuntu-server`

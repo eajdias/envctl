@@ -45,6 +45,10 @@ type AppContext struct {
 	ProvisionBootstrapUC   *usecase.ProvisionBootstrapUseCase
 	ProvisionProvidersUC   *usecase.ProvisionProvidersUseCase
 	GamingTuningUC         *usecase.ProvisionGamingTuningUseCase
+	DesktopTuningUC        *usecase.ProvisionDesktopTuningUseCase
+	DesktopRedeUC          *usecase.ProvisionDesktopRedeUseCase
+	DesktopAppsUC          *usecase.ProvisionDesktopAppsUseCase
+	DesktopServicesUC      *usecase.ProvisionDesktopServicesUseCase
 	DoctorAuditUC          *usecase.DoctorAuditUseCase
 	UpdateUC               *usecase.UpdateUseCase
 	SelfUpdateUC           *usecase.SelfUpdateUseCase
@@ -57,8 +61,8 @@ var (
 
 	rootCmd = &cobra.Command{
 		Use:   "envctl",
-		Short: "envctl: Universal Development Environment Provisioner (Windows 11 PRO & Ubuntu Linux / OpenCode + CommandCode)",
-		Long:  `envctl is an idempotent, Clean Architecture CLI tool designed to provision, audit, and synchronize your development environments across Windows 11 PRO workstations and Ubuntu Linux VPS servers. Supports both OpenCode and CommandCode AI agents.`,
+		Short: "envctl: Universal Development Environment Provisioner (Windows 11 PRO & Ubuntu Linux / OpenCode)",
+		Long:  `envctl is an idempotent, Clean Architecture CLI tool designed to provision, audit, and synchronize your development environments across Windows 11 PRO workstations and Ubuntu Linux VPS servers. Supports the OpenCode AI agent.`,
 		PersistentPostRun: func(cmd *cobra.Command, args []string) {
 			if appCtx != nil && appCtx.Logger != nil {
 				logPath := appCtx.Logger.GetLogFilePath()
@@ -127,6 +131,10 @@ func InitApp(embeddedFS fs.FS, version string) {
 		ProvisionBootstrapUC: usecase.NewProvisionBootstrapUseCase(fsManager, manifestRepo, envManager, pkgManagers, fileLogger),
 		ProvisionProvidersUC: usecase.NewProvisionProvidersUseCase(manifestRepo, fsManager, envManager, pkgManagers, fileLogger),
 		GamingTuningUC:       usecase.NewProvisionGamingTuningUseCase(fsManager, fileLogger),
+		DesktopTuningUC:      usecase.NewProvisionDesktopTuningUseCase(fsManager, fileLogger),
+		DesktopRedeUC:        usecase.NewProvisionDesktopRedeUseCase(fsManager, fileLogger),
+		DesktopAppsUC:        usecase.NewProvisionDesktopAppsUseCase(fsManager, fileLogger),
+		DesktopServicesUC:    usecase.NewProvisionDesktopServicesUseCase(fsManager, manifestRepo, fileLogger),
 		DoctorAuditUC:        usecase.NewDoctorAuditUseCase(manifestRepo, fsManager, envManager, gitManager, windowsTweaksMgr, pkgManagers, fileLogger, performanceInspector),
 		UpdateUC:             usecase.NewUpdateUseCase(usecase.NewRealUpdateEnv()),
 		SelfUpdateUC:         usecase.NewSelfUpdateUseCase(),
@@ -159,7 +167,6 @@ func packageInstalledProbe(managers map[entity.PackageType]repository.PackageMan
 
 func registerCommands() {
 	rootCmd.AddCommand(newRunCmd())
-	rootCmd.AddCommand(newCommandCodeCmd())
 	rootCmd.AddCommand(newOpenCodeCmd())
 	rootCmd.AddCommand(newDoctorCmd())
 	rootCmd.AddCommand(runUpdateCommand())
@@ -180,7 +187,7 @@ func newVersionCmd() *cobra.Command {
 		Short: "Print envctl version",
 		Run: func(cmd *cobra.Command, args []string) {
 			PrintBanner()
-			PrintInfo(fmt.Sprintf("envctl %s (Windows 11 PRO & Ubuntu Linux / OpenCode + CommandCode)", appVersion))
+			PrintInfo(fmt.Sprintf("envctl %s (Windows 11 PRO & Ubuntu Linux / OpenCode)", appVersion))
 		},
 	}
 }

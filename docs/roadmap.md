@@ -51,7 +51,7 @@ Auditoria por subsistema:
 | Skills | portáveis (texto) | aplicar integralmente |
 | Tweaks / gaming | Windows/Arch-only | fora |
 | Docker | sem daemon no Termux | fora |
-| Verificação (`envctl-verify`) | depende das toolchains | roda o subconjunto presente |
+| Verificação | comandos do projeto, depende das toolchains | roda o subconjunto presente |
 
 **Entregável:** uma coluna Termux em `docs/os-and-agent-matrix.md` + uma tabela do que
 **não** migra e por quê (nada de silêncio: skip explícito).
@@ -74,12 +74,12 @@ correção do que falhar (inclusive nos templates de `~/.ssh/config`).
 
 ## 4. Provedor local controlando provedor remoto via SSH
 
-**Objetivo:** o agente na estação (opencode/commandcode) despachar trabalho para os agentes
+**Objetivo:** o agente na estação (opencode) despachar trabalho para os agentes
 das outras máquinas por SSH, com evidência.
 
 - Baseline: já existem o skill de dispatch remoto e o inventário SSH
   (`~/.ssh-manager`, `ssh_servers.md`). Comece por eles.
-- Verificar no destino: PATH/toolchain **não-interativo** (`command -v cmdc/opencode`, shims do
+- Verificar no destino: PATH/toolchain **não-interativo** (`command -v opencode`, shims do
   mise), configs do agente presentes após o provisionamento (skills), execução longa
   (`nohup`/`tmux`/`systemd-run`), retorno de artefatos (`scp`/`rsync`) e os modos de falha
   (prompt de host key travando o agente, multiplexação, retry).
@@ -116,7 +116,7 @@ GitHub (org/repo), npm, PyPI, crates.io, AUR e winget.
 
 O rename é mecânico mas atravessa: módulo Go (`github.com/eajdias/envctl`), diretório
 `cmd/envctl`, `bootstrap.ps1`/`bootstrap.sh` (URLs), nome dos artefatos de release, binários
-instalados (`~/.local/bin/envctl`, `envctl-verify`), o diretório de estado `~/.envctl/`
+instalados (`~/.local/bin/envctl`), o diretório de estado `~/.envctl/`
 (logs de `~/.envctl/`), toda a documentação e **os prompts/skills dos agentes que chamam o
 envctl**.
 

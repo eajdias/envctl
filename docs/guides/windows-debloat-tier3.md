@@ -1,9 +1,9 @@
 # Guia: Windows Debloat — Tier 3 (o que `run debloat` agora faz automaticamente)
 
 A parte automatizada e idempotente mora no `envctl run debloat` (`manifests/debloat.yaml`:
-registro de telemetria/privacidade, visuais de gaming, 34 Appx, 9 serviços `Disabled`,
+registro de telemetria/privacidade, visuais de gaming, 34 Appx, 10 serviços `Disabled`,
 11 serviços `Manual`, 4 startup entries, **OneDrive, Teredo, plano de energia High
-Performance, hibernação e `UserPreferencesMask`** — 99 tweaks). Tudo abaixo que um dia
+Performance, hibernação e `UserPreferencesMask`** — 100 tweaks). Tudo abaixo que um dia
 foi manual já é provisionado pelos tipos `Command` (pares check/apply idempotentes no
 conjunto fechado de `tier3_scripts.go`) e `Onedrive` (scripts fixos — a pasta
 `$env:USERPROFILE\OneDrive` do usuário **nunca** é tocada).

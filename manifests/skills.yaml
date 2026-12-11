@@ -21,16 +21,6 @@ skills:
       source: configs/skills/code-playbooks
       target_dir: ""
       enabled: true
-    - name: envctl
-      description: "Operar o envctl: auditar a maquina (doctor), provisionar PC ou VPS, instalar skills/configs de agente"
-      source: configs/skills/envctl
-      target_dir: ""
-      enabled: true
-    - name: git-workflow
-      description: "Fluxo seguro de Git/GitHub: status, diff, branches, commits convencionais, PR, rebase, merge, stash, tags e worktrees"
-      source: configs/skills/git-workflow
-      target_dir: ""
-      enabled: true
     - name: subagent-routing
       description: "Roteamento de subagentes: quando delegar (inline e o padrao), qual tipo, despacho paralelo no repo e integracao"
       source: configs/skills/subagent-routing

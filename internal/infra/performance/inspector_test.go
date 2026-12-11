@@ -50,8 +50,22 @@ func TestPerformanceInspectorSnapshotUsesReadOnlyFixtures(t *testing.T) {
 	writeFixture(t, filepath.Join(root, "sys/block/zram0/mem_total"), "22400000000\n")
 	writeFixture(t, filepath.Join(root, "sys/block/nvme0n1/queue/scheduler"), "none mq-deadline [kyber] adios bfq\n")
 	writeFixture(t, filepath.Join(root, "sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"), "schedutil\n")
+	writeFixture(t, filepath.Join(root, "etc/udev/rules.d/30-zram.rules"), "SYSCTL{vm.swappiness}=\"20\"\n")
+	writeFixture(t, filepath.Join(root, "etc/sysctl.d/99-cachyos-perf.conf"), "vm.swappiness = 20\n")
+	writeFixture(t, filepath.Join(root, "usr/local/bin/disable-bd-prochot.sh"), "#!/usr/bin/env bash\n")
+	writeFixture(t, filepath.Join(root, "sys/kernel/sched_ext/state"), "enabled\n")
+	writeFixture(t, filepath.Join(root, "proc/mounts"), "/dev/nvme0n1p2 / btrfs rw,noatime 0 0\n/dev/sda1 /mnt/games ext4 rw,noatime 0 0\n")
+	writeFixture(t, filepath.Join(root, "etc/ufw/ufw.conf"), "ENABLED=yes\n")
+	writeFixture(t, filepath.Join(root, "etc/snapper/configs/root"), "SUBVOLUME=\"/\"\n")
 
-	inspector := newPerformanceInspector(root, func(context.Context, string, ...string) ([]byte, error) {
+	responses := map[string]string{
+		"findmnt": "8G tmpfs\n",
+		"rdmsr":   "4005c 4005c\n",
+	}
+	inspector := newPerformanceInspector(root, func(_ context.Context, name string, _ ...string) ([]byte, error) {
+		if out, ok := responses[name]; ok {
+			return []byte(out), nil
+		}
 		return nil, nil
 	})
 	snapshot := inspector.Snapshot(context.Background())
@@ -66,6 +80,33 @@ func TestPerformanceInspectorSnapshotUsesReadOnlyFixtures(t *testing.T) {
 	}
 	if len(snapshot.BlockSchedulers) != 1 || snapshot.BlockSchedulers[0].Selected != "kyber" {
 		t.Fatalf("snapshot schedulers = %#v", snapshot.BlockSchedulers)
+	}
+	if !snapshot.UdevSwappinessOverride {
+		t.Fatal("snapshot should detect the swappiness=20 udev override fixture")
+	}
+	if !snapshot.SysctlPerfConfPresent {
+		t.Fatal("snapshot should detect the 99-cachyos-perf.conf fixture")
+	}
+	if !snapshot.BDProchotScriptPresent {
+		t.Fatal("snapshot should detect the BD-PROCHOT script fixture")
+	}
+	if snapshot.TmpfsTmp != "8G tmpfs" {
+		t.Fatalf("snapshot tmp = %q, want 8G tmpfs", snapshot.TmpfsTmp)
+	}
+	if snapshot.MSR != "par" {
+		t.Fatalf("snapshot MSR = %q, want par (even digits)", snapshot.MSR)
+	}
+	if snapshot.SchedExt != "enabled" {
+		t.Fatalf("snapshot sched_ext = %q, want enabled", snapshot.SchedExt)
+	}
+	if len(snapshot.Mounts) != 2 || snapshot.Mounts[1].Path != "/mnt/games" || snapshot.Mounts[1].FSType != "ext4" {
+		t.Fatalf("snapshot mounts = %#v, want / + /mnt/games", snapshot.Mounts)
+	}
+	if !snapshot.UfwEnabled {
+		t.Fatal("snapshot should detect ENABLED=yes in ufw.conf fixture")
+	}
+	if !snapshot.SnapperRoot {
+		t.Fatal("snapshot should detect the snapper root config fixture")
 	}
 }
 

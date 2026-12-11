@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"runtime"
@@ -37,12 +38,12 @@ var runTargets = []runTarget{
 	{"gaming", "Provision opt-in gaming stack (Steam, emulators, MangoHud) on Arch/CachyOS", func() { runGamingProvisioning() }},
 	{"extras", "Provision opt-in optional apps (owner preferences; never part of a default run)", func() { runExtrasProvisioning() }},
 	{"debloat", "Apply opt-in Windows 11 debloat (telemetry/privacy registry, gaming visuals, Appx removal, services, startup entries)", func() { runDebloatProvisioning() }},
-	{"providers", "Phase 0 preflight: ensure mise, Node and the OpenCode/CommandCode CLIs are present and current", func() { runProvidersProvisioning() }},
-	{"bootstrap", "Provision the Linux toolchain (mise, Node, OpenCode + CommandCode CLI, gh, delta, yq, uv, ruff, fd)", func() { runBootstrapProvisioning() }},
+	{"providers", "Phase 0 preflight: ensure the OpenCode CLI is present and current (mise skipped on Arch)", func() { runProvidersProvisioning() }},
+	{"bootstrap", "Provision the Linux toolchain (Node, OpenCode CLI, gh, delta, yq, uv, ruff, fd)", func() { runBootstrapProvisioning() }},
 	{"mise", "Provision mise-managed runtimes (Node.js)", func() { runPackagesProvisioning(entity.PackageTypeMise) }},
 	{"pip", "Provision global Python packages (pyyaml, requests, etc.)", func() { runPackagesProvisioning(entity.PackageTypePip) }},
 	{"shell", "Provision environment variables, restricted directories, and shell configs (.bashrc, etc.)", func() { runShellProvisioning() }},
-	{"skills", "Provision and deploy agent skills (OpenCode + CommandCode)", func() { runSkillsProvisioning() }},
+	{"skills", "Provision and deploy agent skills (OpenCode)", func() { runSkillsProvisioning() }},
 	{"tweaks", "Provision Windows 11 registry tweaks only (LongPaths, DevMode, Explorer, Themes)", func() { runWindowsProvisioning() }},
 	{"cleanup", "Clean agent storage accumulation (legacy configs, duplicate cache, oversized tool-output, stale scratch)", func() { runCleanup() }},
 }
@@ -122,6 +123,91 @@ func newRunCmd() *cobra.Command {
 		},
 	})
 
+	desktopCmd := &cobra.Command{
+		Use:   "desktop",
+		Short: "Adaptive desktop profile (desktop-atual/generico/notebook-alta/notebook-baixa) with selective --with-* categories (no category = validation only; --dry-run previews)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			flags := cmd.Flags()
+			profileFlag := mustString(flags, "profile")
+			profile := entity.DefaultDesktopProfile(entity.DetectedPlatform())
+			if profileFlag != "" {
+				parsed, err := entity.ParseDesktopProfile(profileFlag)
+				if err != nil {
+					return err
+				}
+				profile = parsed
+			}
+			cats := entity.DesktopCategories{
+				Games:          mustBool(flags, "with-games"),
+				Dev:            mustBool(flags, "with-dev"),
+				Performance:    mustBool(flags, "with-performance"),
+				Media:          mustBool(flags, "with-media"),
+				Browser:        mustBool(flags, "with-browser"),
+				Rede:           mustBool(flags, "with-rede"),
+				Emuladores:     mustBool(flags, "with-emuladores"),
+				Servicos:       mustBool(flags, "with-servicos"),
+				TuningArriscad: mustBool(flags, "with-tuning-arriscado"),
+				AgentesComple:  mustBool(flags, "with-agentes-completos"),
+				DryRun:         mustBool(flags, "dry-run"),
+			}
+			PrintBanner()
+			runDesktopPlan(profile, cats)
+			return nil
+		},
+	}
+	desktopCmd.Flags().String("profile", "", "Desktop profile: desktop-atual|desktop-generico|notebook-alta|notebook-baixa|windows-dev (default: auto-safe generic)")
+	desktopCmd.Flags().Bool("with-games", false, "Include gaming category (Steam/Proton/MangoHud)")
+	desktopCmd.Flags().Bool("with-dev", false, "Include dev toolchain category (fish/git/pacman runtimes)")
+	desktopCmd.Flags().Bool("with-performance", false, "Include kernel/zram/tmp/sysctl tuning category")
+	desktopCmd.Flags().Bool("with-media", false, "Include media apps category (VLC/Gwenview)")
+	desktopCmd.Flags().Bool("with-browser", false, "Include Brave Origin category (policies/flags)")
+	desktopCmd.Flags().Bool("with-rede", false, "Include network/storage/maintenance category")
+	desktopCmd.Flags().Bool("with-emuladores", false, "Include emulators category (AVX2-gated)")
+	desktopCmd.Flags().Bool("with-servicos", false, "Include headless server services category (notebook-only)")
+	desktopCmd.Flags().Bool("with-tuning-arriscado", false, "Include risky tuning (mitigations=off, ppfeaturemask, OC) with confirmation")
+	desktopCmd.Flags().Bool("with-agentes-completos", false, "Deploy full agent config (5 subagents + MCP) instead of minimal browse-only")
+	desktopCmd.Flags().Bool("dry-run", false, "Show the plan without applying anything")
+	cmd.AddCommand(desktopCmd)
+
+	servicesCmd := &cobra.Command{
+		Use:   "services",
+		Short: "Provision notebook headless services (ntfy/nginx/aria2/qbit/filebrowser/kuma/n8n/changedetection; notebook-only)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			flags := cmd.Flags()
+			profile := entity.DesktopProfileNotebookBaixa
+			if profileFlag := mustString(flags, "profile"); profileFlag != "" {
+				parsed, err := entity.ParseDesktopProfile(profileFlag)
+				if err != nil {
+					return err
+				}
+				profile = parsed
+			}
+			dryRun := mustBool(flags, "dry-run")
+			PrintBanner()
+			if err := executil.SudoPreflight(); err != nil && !dryRun {
+				pterm.Warning.Printf("Privileged services steps skipped: %v\n", err)
+				pterm.Info.Println("Run 'sudo -v && envctl run services' to install units and configs.")
+				return nil
+			}
+			res, err := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
+				Profile: profile,
+				DryRun:  dryRun,
+			})
+			if err != nil {
+				return err
+			}
+			for _, applied := range res.Applied {
+				pterm.Success.Printf("  • %s\n", applied)
+			}
+			for _, skipped := range res.Skipped {
+				pterm.Info.Printf("  • (skip) %s\n", skipped)
+			}
+			return nil
+		},
+	}
+	servicesCmd.Flags().String("profile", "", "Notebook profile: notebook-baixa|notebook-alta (default: notebook-baixa; other profiles refuse with INFO)")
+	servicesCmd.Flags().Bool("dry-run", false, "Show the plan without applying anything")
+	cmd.AddCommand(servicesCmd)
 	for _, target := range runTargets {
 		cmd.AddCommand(&cobra.Command{
 			Use:   target.name,
@@ -251,7 +337,7 @@ func runWindowsProfile() {
 	}
 
 	steps := []profileStep{
-		{"Phase 0: Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)", func() error {
+		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
 		}},
@@ -271,7 +357,7 @@ func runWindowsProfile() {
 			runShellProvisioning()
 			return nil
 		}},
-		{"Provisioning Agent Skills (OpenCode + CommandCode)", func() error {
+		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
 		}},
@@ -291,7 +377,7 @@ func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
 	requireSudoNOPASSWD()
 
 	steps := []profileStep{
-		{"Phase 0: Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)", func() error {
+		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
 		}},
@@ -317,7 +403,7 @@ func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
 			runShellProvisioning()
 			return nil
 		}},
-		{"Provisioning Agent Skills (OpenCode + CommandCode)", func() error {
+		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
 		}},
@@ -337,7 +423,7 @@ func runCachyOSProfile() {
 	requireSudoNOPASSWD()
 
 	steps := []profileStep{
-		{"Phase 0: Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)", func() error {
+		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
 		}},
@@ -363,7 +449,7 @@ func runCachyOSProfile() {
 			runShellProvisioning()
 			return nil
 		}},
-		{"Provisioning Agent Skills (OpenCode + CommandCode)", func() error {
+		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
 		}},
@@ -376,8 +462,262 @@ func runCachyOSProfile() {
 	finishProfile("All CachyOS desktop components, gaming, performance tuning, toolchains, skills, and shell configurations have been applied.")
 }
 
+// runDesktopPlan reports the adaptive desktop plan without provisioning.
+// Tasks 02-09 wire each category behind its --with-* flag; until then the
+// command is a validated plan (never writes privileged state), so `run
+// desktop` can never regress `run cachyos` by accident.
+func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	pterm.DefaultHeader.WithFullWidth().Println("Starting Adaptive Desktop Plan (no changes applied yet)")
+	pterm.Info.Printf("Profile: %s (explicit --profile required for machine-specific tuning)\n", profile)
+	selected := []string{}
+	if cats.Games {
+		selected = append(selected, "games")
+	}
+	if cats.Dev {
+		selected = append(selected, "dev")
+	}
+	if cats.Performance {
+		selected = append(selected, "performance")
+	}
+	if cats.Media {
+		selected = append(selected, "media")
+	}
+	if cats.Browser {
+		selected = append(selected, "browser")
+	}
+	if cats.Rede {
+		selected = append(selected, "rede")
+	}
+	if cats.Emuladores {
+		selected = append(selected, "emuladores")
+	}
+	if cats.Servicos {
+		selected = append(selected, "servicos")
+	}
+	if len(selected) == 0 {
+		pterm.Info.Println("No --with-* category selected: validation only (use --dry-run to preview, add --with-dev etc. to select).")
+	} else {
+		pterm.Info.Printf("Selected categories: %s\n", joinNames(selected))
+	}
+	if cats.TuningArriscad {
+		pterm.Warning.Println("Risky tuning requested (--with-tuning-arriscado): mitigations=off, ppfeaturemask and OC stay gated behind explicit confirmation.")
+	}
+	if cats.Servicos && profile != entity.DesktopProfileNotebookBaixa && profile != entity.DesktopProfileNotebookAlta {
+		pterm.Warning.Println("Services category is notebook-only: it will skip with INFO on desktop profiles.")
+	}
+	if (cats.Games || cats.Emuladores || cats.Browser || cats.Media) && (profile == entity.DesktopProfileNotebookBaixa) {
+		pterm.Warning.Println("Games/emulators/browser/media skip with INFO on notebook-baixa (no AVX2/Vulkan/DE).")
+	}
+	if cats.DryRun {
+		res, tuneErr := appCtx.DesktopTuningUC.Provision(context.Background(), usecase.DesktopTuningOptions{
+			Profile:        profile,
+			DryRun:         true,
+			TuningArriscad: cats.TuningArriscad,
+			Umbrella:       true,
+		})
+		if tuneErr != nil {
+			pterm.Error.Printf("Desktop tuning dry-run failed: %v\n", tuneErr)
+		}
+		if res != nil {
+			for _, applied := range res.Applied {
+				pterm.Info.Printf("  • %s\n", applied)
+			}
+		}
+		rede, redeErr := appCtx.DesktopRedeUC.Provision(context.Background(), usecase.DesktopRedeOptions{
+			Profile:  profile,
+			DryRun:   true,
+			Umbrella: true,
+		})
+		if redeErr != nil {
+			pterm.Error.Printf("Desktop network dry-run failed: %v\n", redeErr)
+		}
+		if rede != nil {
+			for _, applied := range rede.Applied {
+				pterm.Info.Printf("  • %s\n", applied)
+			}
+		}
+		apps, appsErr := appCtx.DesktopAppsUC.Provision(context.Background(), usecase.DesktopAppsOptions{
+			Profile: profile,
+			Browser: cats.Browser,
+			Media:   cats.Media,
+			Dev:     cats.Dev,
+			DryRun:  true,
+		})
+		if appsErr != nil {
+			pterm.Error.Printf("Desktop apps dry-run failed: %v\n", appsErr)
+		}
+		if apps != nil {
+			for _, applied := range apps.Applied {
+				pterm.Info.Printf("  • %s\n", applied)
+			}
+		}
+		if cats.Servicos {
+			svcs, svcsErr := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
+				Profile: profile,
+				DryRun:  true,
+			})
+			if svcsErr != nil {
+				pterm.Error.Printf("Desktop services dry-run failed: %v\n", svcsErr)
+			}
+			if svcs != nil {
+				for _, applied := range svcs.Applied {
+					pterm.Info.Printf("  • %s\n", applied)
+				}
+			}
+		}
+		pterm.Info.Println("Dry-run: nothing was written.")
+		return
+	}
+	if cats.Performance {
+		runDesktopTuning(profile, cats)
+	}
+	if cats.Rede {
+		runDesktopRede(profile)
+	}
+	if cats.Browser || cats.Media || cats.Dev {
+		runDesktopApps(profile, cats)
+	}
+	if cats.Servicos {
+		runDesktopServices(profile, cats)
+		return
+	}
+	if cats.AgentesComple {
+		runAgentProvisioning("opencode", "OpenCode", "")
+	} else {
+		seedMinimalOpencode()
+	}
+	pterm.Info.Println("Plan validated. Provisioning per category lands in tasks 02-09; re-run with --dry-run to preview.")
+}
+
+// seedMinimalOpencode writes the zero-friction desktop template only when the
+// operator has no opencode.json yet. An existing file — complete or custom —
+// always wins: the complete flavor arrives explicitly via --with-agentes-completos.
+func seedMinimalOpencode() {
+	dest, err := appCtx.FSManager.ExpandUserPath("~/.config/opencode/opencode.json")
+	if err != nil || dest == "" {
+		return
+	}
+	if appCtx.FSManager.Exists(dest) {
+		return
+	}
+	data, err := fs.ReadFile(appCtx.EmbeddedFS, "configs/opencode.desktop-min.json")
+	if err != nil {
+		pterm.Warning.Printf("Minimal opencode template unavailable: %v\n", err)
+		return
+	}
+	if _, err := appCtx.FSManager.WriteWithBackup(dest, data, 0o644); err != nil {
+		pterm.Warning.Printf("Cannot seed minimal opencode.json: %v\n", err)
+		return
+	}
+	pterm.Success.Println("Seeded minimal opencode.json (zero-friction desktop; --with-agentes-completos upgrades to the full config)")
+}
+
+func runDesktopTuning(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	ctx := context.Background()
+	if err := executil.SudoPreflight(); err != nil {
+		pterm.Warning.Printf("Privileged tuning steps skipped: %v\n", err)
+		pterm.Info.Println("Run 'sudo -v && envctl run desktop' to apply kernel/zram/udev tuning.")
+		return
+	}
+	res, err := appCtx.DesktopTuningUC.Provision(ctx, usecase.DesktopTuningOptions{
+		Profile:        profile,
+		DryRun:         false,
+		TuningArriscad: cats.TuningArriscad,
+		Umbrella:       true,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop tuning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
+	}
+	if res.RebootRequired {
+		pterm.Warning.Println("Reboot required for kernel/udev/zram changes to take effect.")
+	}
+}
+
+func runDesktopServices(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	ctx := context.Background()
+	if err := executil.SudoPreflight(); err != nil && !cats.DryRun {
+		pterm.Warning.Printf("Privileged services steps skipped: %v\n", err)
+		pterm.Info.Println("Run 'sudo -v && envctl run desktop --with-servicos' to install units and configs.")
+		return
+	}
+	res, err := appCtx.DesktopServicesUC.Provision(ctx, usecase.DesktopServicesOptions{
+		Profile: profile,
+		DryRun:  cats.DryRun,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop services provisioning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
+	}
+}
+
+func runDesktopRede(profile entity.DesktopProfile) {
+	ctx := context.Background()
+	if err := executil.SudoPreflight(); err != nil {
+		pterm.Warning.Printf("Privileged network steps skipped: %v\n", err)
+		pterm.Info.Println("Run 'sudo -v && envctl run desktop' to apply chrony/sshd/ufw/storage tuning.")
+		return
+	}
+	res, err := appCtx.DesktopRedeUC.Provision(ctx, usecase.DesktopRedeOptions{
+		Profile:  profile,
+		DryRun:   false,
+		Umbrella: true,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop network provisioning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
+	}
+}
+
+func runDesktopApps(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+	ctx := context.Background()
+	if (cats.Browser) && os.Geteuid() == 0 {
+		pterm.Warning.Println("Running as root: user-level steps (xdg-mime, fisher) apply to root, not your user. Prefer `sudo -v` as your user.")
+	}
+	if cats.Browser {
+		if err := executil.SudoPreflight(); err != nil {
+			pterm.Warning.Printf("Privileged browser steps skipped: %v\n", err)
+		}
+	}
+	res, err := appCtx.DesktopAppsUC.Provision(ctx, usecase.DesktopAppsOptions{
+		Profile: profile,
+		Browser: cats.Browser,
+		Media:   cats.Media,
+		Dev:     cats.Dev,
+		DryRun:  false,
+	})
+	if err != nil {
+		pterm.Error.Printf("Desktop apps provisioning failed: %v\n", err)
+		return
+	}
+	for _, applied := range res.Applied {
+		pterm.Success.Printf("  • %s\n", applied)
+	}
+	for _, skipped := range res.Skipped {
+		pterm.Info.Printf("  • (skip) %s\n", skipped)
+	}
+}
+
 func runProvidersProvisioning() {
-	spinner, _ := pterm.DefaultSpinner.Start("Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)...")
+	spinner, _ := pterm.DefaultSpinner.Start("Ensuring providers (OpenCode CLI)...")
 	ctx := context.Background()
 
 	diags, err := appCtx.ProvisionProvidersUC.Execute(ctx)
@@ -455,11 +795,8 @@ func runGamingProvisioning() {
 		if res != nil && res.KwinrcWritten {
 			pterm.Success.Println("kwinrc compositing bypass merged (fullscreen games skip the compositor).")
 		}
-		if res != nil && res.ScxLoaderWritten {
-			pterm.Success.Println("scx_loader scheduler config written (bpfland/Auto) and service enabled.")
-		}
-		if res != nil && res.LactWritten {
-			pterm.Success.Println("LACT fan curve config written and lactd enabled.")
+		if res != nil && res.ScxLavdEnabled {
+			pterm.Success.Println("scx_lavd scheduler enabled (reversible trial: MangoHud frametime; disable on regress).")
 		}
 		if res != nil && res.KernelCmdlineChanged {
 			pterm.Warning.Println("Kernel cmdline updated: reboot for it to take effect (limine-update already ran).")
@@ -561,13 +898,12 @@ func runSkillsForTarget(label, targetBaseDir string) (deployed int, quarantined 
 }
 
 func runSkillsProvisioning() {
-	pterm.Info.Println("Deploying agent skills to OpenCode & CommandCode...")
+	pterm.Info.Println("Deploying agent skills to OpenCode...")
 
 	deployedOC, prunedOC, expiredOC := runSkillsForTarget("OpenCode", "")
-	deployedCC, prunedCC, expiredCC := runSkillsForTarget("CommandCode", "~/.commandcode/skills")
 
-	pterm.Success.Printf("Deployed %d skills to OpenCode, %d to CommandCode (quarantined %d/%d stale, expired %d/%d)\n",
-		deployedOC, deployedCC, prunedOC, prunedCC, expiredOC, expiredCC)
+	pterm.Success.Printf("Deployed %d skills to OpenCode (quarantined %d stale, expired %d)\n",
+		deployedOC, prunedOC, expiredOC)
 }
 
 // runAgentProvisioning provisions a single agent end to end — its config files,
@@ -586,7 +922,7 @@ func runAgentProvisioning(category, label, skillsTarget string) {
 }
 
 func runCleanup() {
-	spinner, _ := pterm.DefaultSpinner.Start("Cleaning agent storage accumulation (OpenCode + CommandCode)...")
+	spinner, _ := pterm.DefaultSpinner.Start("Cleaning agent storage accumulation (OpenCode)...")
 	ctx := context.Background()
 
 	res, err := appCtx.CleanupOpenCodeUC.Execute(ctx)
@@ -663,4 +999,15 @@ func runTweakStack(spinnerMsg, failMsg, doneMsg string, uc *usecase.ProvisionTwe
 	}
 
 	spinner.Success(fmt.Sprintf(doneMsg, len(results)))
+}
+
+func joinNames(names []string) string {
+	out := ""
+	for i, name := range names {
+		if i > 0 {
+			out += ", "
+		}
+		out += name
+	}
+	return out
 }

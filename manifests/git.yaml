@@ -11,3 +11,22 @@ configs:
       value: input
     - key: init.defaultBranch
       value: main
+    # Portable kit defaults (ambiente-desktop-cachyos 09-dev/.gitconfig,
+    # non-PII only; identity stays per-machine): zdiff3 merges, histogram
+    # diffs, auto-setup upstream, prune on fetch, autostash on rebase.
+    - key: merge.conflictStyle
+      value: zdiff3
+    - key: diff.algorithm
+      value: histogram
+    - key: push.autoSetupRemote
+      value: "true"
+    - key: fetch.prune
+      value: "true"
+    - key: rebase.autoStash
+      value: "true"
+    - key: log.date
+      value: iso
+    - key: column.ui
+      value: auto
+    - key: branch.sort
+      value: -committerdate

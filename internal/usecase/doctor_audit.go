@@ -183,8 +183,8 @@ func (uc *DoctorAuditUseCase) Execute(ctx context.Context) (*AuditReport, error)
 	uc.auditBrowserStack(addDiag)
 	// 10. Audit Git Worktree Support
 	uc.auditWorktreeSupport(ctx, addDiag)
-	// 10.5 Audit the local verification wiring: the same gates run by the
-	uc.auditVerifyWiring(addDiag)
+	// 10.5 Audit legacy global hook wiring absence
+	uc.auditLegacyGlobalWiring(addDiag)
 	// 11. Audit Linux Toolchain Bootstrap (Linux only)
 	uc.auditLinuxToolchain(ctx, addDiag)
 	// 11.5. Audit WSL Ubuntu secondary shell (Windows only)
@@ -193,8 +193,6 @@ func (uc *DoctorAuditUseCase) Execute(ctx context.Context) (*AuditReport, error)
 	uc.auditConsoleCodePage(ctx, addDiag)
 	// 12. Audit OpenCode storage accumulation & standardized temp folder
 	uc.auditTempAndScratch(addDiag)
-	// 13. Audit CommandCode Agent Health
-	uc.auditCommandCodeHealth(addDiag)
 	// 14. Audit System Specs (Windows-only hardware inventory; informational,
 	// never a warning: absence is context). Other platforms are silent.
 	uc.auditSystemSpecs(ctx, addDiag)

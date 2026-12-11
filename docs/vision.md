@@ -11,7 +11,7 @@ registradas, uma a uma, em [`adr/`](adr/).
 ## 1. Por que o projeto existe
 
 Um ambiente de desenvolvimento moderno não é só um conjunto de programas: é
-shell, toolchains, git, agentes de IA (OpenCode/CommandCode), skills,
+shell, toolchains, git, agente de IA (OpenCode), skills,
 permissões, memória e verificação. Mantido à mão, esse estado:
 
 - **diverge** entre máquinas — funciona no notebook, quebra na VPS;
@@ -62,8 +62,8 @@ explícita, nunca silenciosa.
 
 - **Multi-OS:** Windows 11, Ubuntu/Debian e Arch/CachyOS, cada um com seu
   perfil (`run windows` / `run vps` / `run cachyos`) e adaptadores próprios.
-- **Multi-agente:** OpenCode e CommandCode recebem o mesmo catálogo de skills e
-  as mesmas regras, respeitando (e documentando) as diferenças de runtime.
+- **Agente único:** OpenCode recebe o catálogo de skills e as regras globais
+  (o CommandCode foi removido em 30/11/2026 por decisão do dono).
 
 A paridade é um **contrato auditado**, não uma intenção:
 [os-and-agent-matrix.md](os-and-agent-matrix.md) registra o que é provisionado
@@ -86,11 +86,13 @@ em cada eixo, as assimetrias conhecidas e o status de cada uma.
 6. **Determinismo de versão.** Manifests, configs e skills são embutidos no
    binário (`//go:embed`): uma versão = um conjunto coerente, executável
    offline.
-7. **Feedback em segundos, não em minutos.** O gate local (`envctl-verify`) é
-   ferramenta de **invocação explícita** — desde a v2 nada é plugado
-   automaticamente (hooks globais interferiam nos hooks dos outros repositórios);
-   o CI espelha os mesmos checks — ver [verification.md](verification.md) e o
-   [ADR 0009](adr/0009-sem-hooks-globais.md).
+7. **CI é o gate; localmente rodam-se os comandos do projeto.** Não há
+   verificador local universal deployado (removido — ADR 0010): localmente
+   rodam-se os comandos da stack do projeto (lint escopado aos arquivos
+   tocados, type checks/testes no repo inteiro) e o CI é a autoridade
+   reproduzível. Desde a v2 nada é plugado automaticamente (hooks globais
+   interferiam nos hooks dos outros repositórios) — ver
+   [verification.md](verification.md) e o [ADR 0009](adr/0009-sem-hooks-globais.md).
 8. **Decisão vira registro.** Decisão estrutural → ADR; lição → memória do
    projeto; mudança → CHANGELOG. Nada de conhecimento tribal.
 

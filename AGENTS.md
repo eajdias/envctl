@@ -2,15 +2,14 @@
 
 Go CLI (Clean Architecture) that provisions and audits dev environments on
 Windows 11, Ubuntu/Debian and Arch/CachyOS: system packages, shell/env/configs,
-12 agent skills (OpenCode + CommandCode), Windows tweaks, and a local
-verification tool (`envctl-verify`) run explicitly per project — v2 installs no
+12 agent skills (OpenCode + CommandCode), Windows tweaks — v2 installs no
 global hooks/gates; they interfered with other repositories' own hooks.
 
 Key entry points: `internal/ui/cli/` (cobra commands `run`, `doctor`,
 `update`, `commandcode`, `opencode`), `internal/usecase/` (business logic),
 `internal/infra/` (platform adapters), `manifests/*.yaml` (declarative specs),
 `configs/` (embedded templates, `//go:embed` via `assets.go`),
-`configs/bin/envctl-verify` (the local gate, deployed to `~/.local/bin`).
+`configs/bin/` helpers deployed to `~/.local/bin` (`pw`, health-checks).
 
 ## Project state (read this before changing anything)
 
@@ -61,13 +60,12 @@ docs disagrees with a manifest, the manifest wins — fix the doc.
 - Idempotent operations with atomic backup (`.bak.YYYYMMDD-HHMMSS`), pruned by
   `keep_newest` (1 per file, recursive); never
   overwrite user-owned content — declare a `merge:` mode or `seed_if_missing`.
-- Verify with `go build ./...`, `go vet ./...`, `go test ./...` and
-  `golangci-lint run --new-from-rev=origin/main`, or run `envctl-verify
-  --git-push` for the local diagnostic/gate. Inferred lint and formatting
-  findings are advisory; explicit project checks, builds, vets, and tests remain
-  blocking. `--dry-run` shows the detected checks and severities.
-- The verifier script has its own tests in `internal/usecase/verify_script_test.go`
-  — a change to it must keep them passing because the hook wiring depends on it.
+- Verify with the project's own commands (`go build ./...`, `go vet ./...`,
+  `go test ./...`, `golangci-lint run --new-from-rev=origin/main` for Go;
+  the declared lint/test scripts for other stacks) — CI is the authoritative
+  gate. There is no universal local verifier; see `docs/verification.md`.
+  Inferred lint findings are advisory locally; explicit project checks,
+  builds, vets, and tests remain blocking in CI.
 - **Skills are the default method:** when a skill description matches the task, load it with the `skill` tool before acting; use `SKILL-INDEX.md` only to break ties.
 - **Worktrees:** `.worktrees/<type>-<slug>` (project config in `.opencode/opencode.json`, ignored by git), one branch per worktree, never `remove --force`; `envctl doctor` reports `prunable`/`locked` entries. Skill `git-workflow` holds the checklist.
 - **Agents:** `planner`, `reviewer`, `verifier`, `docs-writer` and `memory-keeper` (dispatchable read-only subagents) for bulky research/plans, an independent second review, gate evidence, doc drift and the memory wrap-up; the `plan` Tab for interactive planning, `review` on the Tab before concluding — see `docs/os-and-agent-matrix.md` §2/§3. In CommandCode there is no `planner`: its built-in `plan` is already dispatchable and read-only, and the coordinator materializes the spec. There the same roles ship as agent files, and the reviewer is named `code-reviewer` because `review` is a reserved runtime name.
