@@ -30,7 +30,7 @@ camada). Todos os números vêm dos manifestos e do código — se divergirem, u
 | Configs aplicáveis | ver `manifests/shell.yaml` (fonte; `MatchesOS` por distro) | ver `manifests/shell.yaml` | ver `manifests/shell.yaml` |
 | Diretórios | 15 (12 + 3 só-Windows) | 13 (12 + 1 só-Linux) | 13 |
 | Git global | 6 (4 + 2 win-only) | 4 | 4 |
-| Skills por agente | **14** (12 portáteis + 2 homelab: `syncthing-ops`, `termux-phone`) | **14** (12 portáteis + 2 homelab) | **14** (12 portáteis + 2 homelab) |
+| Skills por agente | **10** (portáteis) | **10** (portáteis) | **10** (portáteis) |
 | Editor/IDE | **Cursor** (`Anysphere.Cursor` via winget) | — (servidor, sem GUI) | **Cursor** (`cursor-bin` via paru; CachyOS já traz o Chaotic-AUR) |
 | Tweaks de registro / módulos | **8** (6 DWord: `long-paths`, `developer-mode`, `explorer-show-ext`, `explorer-show-hidden`, `dark-mode-apps`, `dark-mode-system`; 2 `PSModule`: `PSScriptAnalyzer`, `Pester`) + debloat no perfil **`run windows`** (100 em `debloat_windows.yaml`: 12 telemetria + 12 privacidade + 14 gaming-win + 34 Appx + 10 serviços `Disabled` + 11 serviços `Manual` + 4 startup entries + OneDrive + Teredo + 2 power + Binary UserPreferencesMask; tipos `Command`/`Onedrive`/`Binary` no automático) | — | — |
 | Extras (`run extras` / `--with-extras`) | 15 opcionais winget (Brave, Obsidian, Steam, Tailscale, VLC, ONLYOFFICE, Syncthing, Moonlight, WinSCP, Wireshark, Nmap, Termius, TreeSize, BCUninstaller, LockHunter) | — | 13 opcionais Arch (9 pacman: brave-origin-bin, obsidian, onlyoffice-bin, vlc, transmission-qt, picard, tailscale, alacritty, mpv; 4 paru AUR-only: rustdesk-bin, anydesk-bin, boosteroid, vacuumtube-bin) |

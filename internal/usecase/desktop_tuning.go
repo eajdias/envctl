@@ -593,6 +593,11 @@ func (uc *ProvisionDesktopTuningUseCase) provisionBDProchot(ctx context.Context,
 		uc.note("lockdown integrity active: wrmsr blocked, BD-PROCHOT unlock skipped (disable Secure Boot first)", res)
 		return
 	}
+	if err := executil.RunPrivileged(ctx, "pacman", "-S", "--needed", "--noconfirm", "msr-tools"); err != nil {
+		uc.logger.Warn("cannot install msr-tools: %v", err)
+		res.Skipped = append(res.Skipped, "msr-tools install failed (no sudo/offline?)")
+		return
+	}
 	units := map[string]string{
 		"/usr/local/bin/disable-bd-prochot.sh":                   bdProchotScript(),
 		"/etc/modules-load.d/msr.conf":                           "msr\n",

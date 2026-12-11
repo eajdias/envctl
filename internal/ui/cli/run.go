@@ -783,11 +783,8 @@ func runGamingProvisioning() {
 		if res != nil && res.KwinrcWritten {
 			pterm.Success.Println("kwinrc compositing bypass merged (fullscreen games skip the compositor).")
 		}
-		if res != nil && res.ScxLoaderWritten {
-			pterm.Success.Println("scx_loader scheduler config written (bpfland/Auto) and service enabled.")
-		}
-		if res != nil && res.LactWritten {
-			pterm.Success.Println("LACT fan curve config written and lactd enabled.")
+		if res != nil && res.ScxLavdEnabled {
+			pterm.Success.Println("scx_lavd scheduler enabled (reversible trial: MangoHud frametime; disable on regress).")
 		}
 		if res != nil && res.KernelCmdlineChanged {
 			pterm.Warning.Println("Kernel cmdline updated: reboot for it to take effect (limine-update already ran).")

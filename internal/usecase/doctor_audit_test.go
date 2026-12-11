@@ -13,39 +13,41 @@ import (
 )
 
 func TestMissingCmdlineParams(t *testing.T) {
-	full := "quiet rw preempt=full split_lock_detect=off amdgpu.ppfeaturemask=0xffffffff zswap.enabled=0 mitigations=off"
+	full := "quiet transparent_hugepage=madvise pcie_aspm.policy=performance usbcore.autosuspend=-1 nowatchdog amdgpu.ppfeaturemask=0xffffffff mitigations=off"
 	if missing := missingCmdlineParams(full, gamingKernelParams); len(missing) != 0 {
 		t.Errorf("expected no missing params, got %v", missing)
 	}
-	// mitigations=off must never be required: absent is fine.
-	withoutMitigations := "quiet rw preempt=full split_lock_detect=off zswap.enabled=0"
-	if missing := missingCmdlineParams(withoutMitigations, gamingKernelParams); len(missing) != 0 {
-		t.Errorf("expected no missing params without mitigations, got %v", missing)
+	// mitigations=off and ppfeaturemask must never be required by the
+	// universal gaming list: absent is fine (arriscado gate).
+	without := "quiet transparent_hugepage=madvise pcie_aspm.policy=performance usbcore.autosuspend=-1 nowatchdog"
+	if missing := missingCmdlineParams(without, gamingKernelParams); len(missing) != 0 {
+		t.Errorf("expected no missing params without arriscado flags, got %v", missing)
 	}
-	partial := "quiet rw preempt=full"
+	partial := "quiet transparent_hugepage=madvise"
 	missing := missingCmdlineParams(partial, gamingKernelParams)
-	if len(missing) != 2 || missing[0] != "split_lock_detect=off" || missing[1] != "zswap.enabled=0" {
-		t.Errorf("expected [split_lock_detect=off zswap.enabled=0], got %v", missing)
+	if len(missing) != 3 || missing[0] != "pcie_aspm.policy=performance" || missing[1] != "usbcore.autosuspend=-1" || missing[2] != "nowatchdog" {
+		t.Errorf("expected 3 missing safe params, got %v", missing)
 	}
 }
 
-// realAMDGamingCmdline is the /proc/cmdline of the managed workstation, minus
-// mitigations=off which is deliberately never required.
-const realAMDGamingCmdline = "quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=556567b9-0e0a-4b8c-97fa-6d386b75bf07 " +
-	"mitigations=off preempt=full split_lock_detect=off amdgpu.runpm=0 amdgpu.aspm=0 pcie_aspm=off " +
-	"amdgpu.gpu_recovery=0 oops=panic panic=10 zswap.enabled=0"
+// realAMDGamingCmdline is the /proc/cmdline of the managed workstation
+// (ambiente-desktop-cachyos, verified live): the safe kit params plus the
+// arriscado pair (mitigations/ppfeaturemask), which gaming never requires.
+const realAMDGamingCmdline = "transparent_hugepage=madvise amdgpu.ppfeaturemask=0xffffffff mitigations=off " +
+	"pcie_aspm.policy=performance usbcore.autosuspend=-1 quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=5a064ddf-c3be-4cab-910c-e730c3544607"
 
 func TestGamingAMDKernelParams_CoversRealCmdline(t *testing.T) {
 	if missing := missingCmdlineParams(realAMDGamingCmdline, gamingAMDKernelParams); len(missing) != 0 {
 		t.Errorf("expected no missing AMD params on the real cmdline, got %v", missing)
 	}
-	if missing := missingCmdlineParams("quiet preempt=full", gamingAMDKernelParams); len(missing) != len(gamingAMDKernelParams) {
+	if missing := missingCmdlineParams("quiet transparent_hugepage=madvise", gamingAMDKernelParams); len(missing) != len(gamingAMDKernelParams) {
 		t.Errorf("expected all %d AMD params missing, got %v", len(gamingAMDKernelParams), missing)
 	}
-	partial := "quiet amdgpu.runpm=0 amdgpu.aspm=0 pcie_aspm=off"
+	// Single-param tier: any cmdline without ppfeaturemask reports exactly it.
+	partial := "quiet"
 	missing := missingCmdlineParams(partial, gamingAMDKernelParams)
-	if len(missing) != 1 || missing[0] != "amdgpu.gpu_recovery=0" {
-		t.Errorf("expected only [amdgpu.gpu_recovery=0] missing, got %v", missing)
+	if len(missing) != 1 || missing[0] != "amdgpu.ppfeaturemask=0xffffffff" {
+		t.Errorf("expected only [amdgpu.ppfeaturemask=0xffffffff] missing, got %v", missing)
 	}
 }
 
@@ -75,8 +77,10 @@ func TestGamingPanicParamsAreOptional(t *testing.T) {
 	if missing := missingCmdlineParams("quiet preempt=full", gamingPanicParams); len(missing) != len(gamingPanicParams) {
 		t.Errorf("expected all panic params reported as absent, got %v", missing)
 	}
-	if missing := missingCmdlineParams(realAMDGamingCmdline, gamingPanicParams); len(missing) != 0 {
-		t.Errorf("expected no missing panic params on the real cmdline, got %v", missing)
+	// The managed workstation does not run the panic pair either: absent on
+	// the real cmdline is the normal, informational case.
+	if missing := missingCmdlineParams(realAMDGamingCmdline, gamingPanicParams); len(missing) != len(gamingPanicParams) {
+		t.Errorf("expected panic params absent on the real cmdline, got %v", missing)
 	}
 }
 
@@ -197,7 +201,6 @@ func TestGamingEmulatorConfigs_CoverRealMachine(t *testing.T) {
 		"~/.config/duckstation/settings.ini":     "Renderer = Vulkan",
 		"~/.config/azahar-emu/qt-config.ini":     "graphics_api=2",
 		"~/.config/eden/qt-config.ini":           "backend=1",
-		"~/.config/Vita3K/config.yml":            "backend-renderer: Vulkan",
 		"~/.config/Cemu/settings.xml":            "<api>1</api>",
 		"~/.config/snes9x/snes9x.conf":           "SRAMDirectory",
 		"~/.config/RMG/mupen64plus.cfg":          "SaveSRAMPath",

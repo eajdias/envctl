@@ -352,14 +352,6 @@ config_files:
     os: arch,cachyos
     seed_if_missing: true
 
-  - id: emulator_vita3k
-    description: "Vita3K Vulkan seed (backend Vulkan + 2x; seed only)"
-    source: "configs/emulators/vita3k.yml"
-    destination: "~/.config/Vita3K/config.yml"
-    strict_acl: false
-    category: "gaming"
-    os: arch,cachyos
-    seed_if_missing: true
 
   - id: emulator_cemu
     description: "Cemu Vulkan seed (api 1 + AsyncCompile; seed only)"

@@ -26,6 +26,16 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   fish kit merge, opencode mínimo zero-fricção, 8 serviços headless
   (manifesto `services.yaml`, provisionador, auditoria) e guia Windows DEV.
   Skills: `syncthing-ops` + `termux-phone` absorvidas (catálogo 12→14).
+  Alinhamento inverso (30/11, decisão do dono): o envctl passa a espelhar o
+  ambiente atual — cmdline real do kit (sem `preempt/split_lock/zswap` e sem
+  `gpu_recovery=0`), `scx_lavd` direto no lugar de `scx_loader`/bpfland, sem
+  LACT (mclk manual), `ananicy-cpp` desligado por desenho; gaming perde
+  `sunshine/lact/mednafen/assets/skyscraper/snes9x-gtk/flycast/vita3k` e os
+  emus `-bin` viram os nomes AUR reais (`pcsx2/azahar/melonds/cemu`); core
+  enxuto sem `stylelint/pyright/pytest/sqlfluff`, toolbox homelab, libs
+  Python via pacman (padrão passa a ser `uv --with`/venv) e MCPs
+  descontinuados; `tmux`/`mosh` ficam. Catálogo volta a 10 skills
+  (saem `envctl`, `git-workflow`, `syncthing-ops`, `termux-phone`).
 - **self-update:** `envctl self-update` (opt-in, sem sudo) — resolve a última
   release via API, baixa o asset loose + `SHA256SUMS.txt`, verifica o hash e
   instala por cima do binário com `.bak.YYYYMMDD-HHMMSS` ao lado (rename antes

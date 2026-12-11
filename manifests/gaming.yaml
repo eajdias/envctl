@@ -62,13 +62,6 @@ packages:
     os: arch,cachyos
     category: gaming
 
-  - id: sunshine
-    name: Sunshine stream host (Moonlight clients)
-    type: pacman
-    os: arch,cachyos
-    category: gaming
-
-  # Standalone emulators (official repos)
   - id: dolphin-emu
     name: Dolphin emulator (GameCube/Wii)
     type: pacman
@@ -77,18 +70,6 @@ packages:
 
   - id: retroarch
     name: RetroArch frontend
-    type: pacman
-    os: arch,cachyos
-    category: gaming
-
-  - id: retroarch-assets-ozone
-    name: RetroArch Ozone menu assets
-    type: pacman
-    os: arch,cachyos
-    category: gaming
-
-  - id: retroarch-assets-xmb
-    name: RetroArch XMB menu assets
     type: pacman
     os: arch,cachyos
     category: gaming
@@ -105,28 +86,8 @@ packages:
     os: arch,cachyos
     category: gaming
 
-  - id: snes9x-gtk
-    name: Snes9x emulator (SNES, GTK frontend)
-    type: pacman
-    os: arch,cachyos
-    category: gaming
-
-  - id: mednafen
-    name: Mednafen emulator (PCE/Saturn/PS1 cores)
-    type: pacman
-    os: arch,cachyos
-    category: gaming
-
-  # GPU control
-  - id: lact
-    name: LACT GPU control daemon (AMD)
-    type: pacman
-    os: arch,cachyos
-    category: gaming
-
-  # AUR binaries (no compilation)
-  - id: pcsx2-latest-bin
-    name: PCSX2 emulator (PS2, prebuilt)
+  - id: pcsx2
+    name: PCSX2 emulator (PS2, AUR)
     type: paru
     os: arch,cachyos
     category: gaming
@@ -137,31 +98,19 @@ packages:
     os: arch,cachyos
     category: gaming
 
-  - id: azahar-appimage
-    name: Azahar emulator (3DS, AppImage wrapper)
+  - id: azahar
+    name: Azahar emulator (3DS, AUR)
     type: paru
     os: arch,cachyos
     category: gaming
 
-  - id: melonds-bin
+  - id: melonds
     name: melonDS emulator (NDS, prebuilt)
     type: paru
     os: arch,cachyos
     category: gaming
 
-  - id: flycast-bin
-    name: Flycast emulator (Dreamcast/Naomi, prebuilt)
-    type: paru
-    os: arch,cachyos
-    category: gaming
-
-  - id: vita3k-bin
-    name: Vita3K emulator (PS Vita, prebuilt)
-    type: paru
-    os: arch,cachyos
-    category: gaming
-
-  - id: cemu-bin
+  - id: cemu
     name: Cemu emulator (Wii U, prebuilt)
     type: paru
     os: arch,cachyos
@@ -230,12 +179,6 @@ packages:
     os: arch,cachyos
     category: gaming
 
-  - id: amdgpu_top
-    name: amdgpu_top AMD GPU monitor
-    type: pacman
-    os: arch,cachyos
-    category: gaming
-
   - id: vulkan-tools
     name: Vulkan tools (vulkaninfo RADV validation)
     type: pacman
@@ -253,13 +196,6 @@ packages:
   # (plasma-x11-session, xorg-server, xf86-input-libinput, xf86-video-amdgpu) is
   # deliberately absent: XWayland covers legacy apps, and none of the four is
   # pulled by another declared package.
-
-  # Scraper & Switch tooling (AUR binaries, no compilation)
-  - id: skyscraper-git
-    name: Skyscraper game scraper (ES-DE covers/artwork)
-    type: paru
-    os: arch,cachyos
-    category: gaming
 
   - id: hactool
     name: hactool (extract Switch ROM keys/content)

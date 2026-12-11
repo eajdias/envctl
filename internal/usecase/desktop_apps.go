@@ -138,10 +138,10 @@ func mimeDefaults() [][2]string {
 		{"video/mp4", "vlc.desktop"},
 		{"video/x-matroska", "vlc.desktop"},
 		{"video/avi", "vlc.desktop"},
-		{"audio/mpeg", "org.strawberrymusicplayer.strawberry.desktop"},
-		{"audio/flac", "org.strawberrymusicplayer.strawberry.desktop"},
-		{"audio/wav", "org.strawberrymusicplayer.strawberry.desktop"},
-		{"audio/mp4", "org.strawberrymusicplayer.strawberry.desktop"},
+		{"audio/mpeg", "vlc.desktop"},
+		{"audio/flac", "vlc.desktop"},
+		{"audio/wav", "vlc.desktop"},
+		{"audio/mp4", "vlc.desktop"},
 		{"image/png", "org.kde.gwenview.desktop"},
 		{"image/jpeg", "org.kde.gwenview.desktop"},
 		{"image/gif", "org.kde.gwenview.desktop"},
@@ -154,7 +154,7 @@ func mimeDefaults() [][2]string {
 func (uc *ProvisionDesktopAppsUseCase) provisionMimeDefaults(ctx context.Context, opts DesktopAppsOptions, res *DesktopAppsResult) {
 	_ = ctx
 	if opts.DryRun {
-		res.Applied = append(res.Applied, "would set xdg-mime defaults (vlc/strawberry/gwenview)")
+		res.Applied = append(res.Applied, "would set xdg-mime defaults (vlc/gwenview)")
 		return
 	}
 	if _, err := exec.LookPath("xdg-mime"); err != nil {
@@ -171,7 +171,7 @@ func (uc *ProvisionDesktopAppsUseCase) provisionMimeDefaults(ctx context.Context
 		uc.note(res, "xdg-mime defaults failed (headless or missing .desktop files)")
 		return
 	}
-	res.Applied = append(res.Applied, "xdg-mime defaults set (vlc/strawberry/gwenview)")
+	res.Applied = append(res.Applied, "xdg-mime defaults set (vlc/gwenview)")
 }
 
 func (uc *ProvisionDesktopAppsUseCase) provisionFisher(ctx context.Context, opts DesktopAppsOptions, res *DesktopAppsResult) {

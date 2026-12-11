@@ -192,7 +192,6 @@ var whenToUseSkills = map[string]bool{
 	"agent-memory":            true,
 	"clarify-before-acting":   true,
 	"code-playbooks":          true,
-	"git-workflow":            true,
 	"subagent-routing":        true,
 	"subagent-supervision":    true,
 	"systematic-debugging":    true,

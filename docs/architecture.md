@@ -18,7 +18,7 @@ envctl/
 │   │   ├── provision_packages.go       # Instalador multi-gerenciador de pacotes
 │   │   ├── provision_performance.go    # Perfil opt-in Ubuntu/CachyOS + sysctl
 │   │   ├── provision_shell.go          # Provisionador de shell, variáveis e configs com backup atômico
-│   │   ├── provision_skills.go         # Extração e atualização das 14 skills
+│   │   ├── provision_skills.go         # Extração e atualização das 10 skills
 │   │   ├── provision_tweaks.go         # Núcleo único Windows11/Debloat (CheckBatch no debloat)
 │   │   ├── doctor_audit.go             # Auditoria diagnóstica de conformidade
 │   │   ├── doctor_linux_performance.go # Auditoria read-only de performance Linux

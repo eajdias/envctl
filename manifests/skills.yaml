@@ -21,16 +21,6 @@ skills:
       source: configs/skills/code-playbooks
       target_dir: ""
       enabled: true
-    - name: envctl
-      description: "Operar o envctl: auditar a maquina (doctor), provisionar PC ou VPS, instalar skills/configs de agente"
-      source: configs/skills/envctl
-      target_dir: ""
-      enabled: true
-    - name: git-workflow
-      description: "Fluxo seguro de Git/GitHub: status, diff, branches, commits convencionais, PR, rebase, merge, stash, tags e worktrees"
-      source: configs/skills/git-workflow
-      target_dir: ""
-      enabled: true
     - name: subagent-routing
       description: "Roteamento de subagentes: quando delegar (inline e o padrao), qual tipo, despacho paralelo no repo e integracao"
       source: configs/skills/subagent-routing
@@ -64,15 +54,5 @@ skills:
     - name: writing-plans
       description: "Especificacao e plano passo a passo antes de tocar producao: arquivos afetados, riscos, rollback e verificacao"
       source: configs/skills/writing-plans
-      target_dir: ""
-      enabled: true
-    - name: syncthing-ops
-      description: "Operar o Syncthing do homelab via REST API (shares, sync travado, folder marker missing)"
-      source: configs/skills/syncthing-ops
-      target_dir: ""
-      enabled: true
-    - name: termux-phone
-      description: "Operar o celular Android via adb/Termux (sshd, backup, Tailscale)"
-      source: configs/skills/termux-phone
       target_dir: ""
       enabled: true

@@ -41,9 +41,7 @@ Catálogo-ponte: **esta skill é o índice**. O conhecimento está nos arquivos 
 ## fronteiras
 
 - **`code-playbooks`**: *como se faz* neste domínio.
-- **`git-workflow`**: versão, branches, PR e worktree (é processo, não domínio).
-- **`envctl`**: *criar e auditar a máquina* (é ferramenta, não domínio).
-- **`infra.md`**: operar o que já existe. Provisionar máquina é do `envctl`.
+- **`infra.md`**: operar o que já existe. Provisionar máquina é do repo `envctl` (`manifests/*.yaml`).
 
 ## Verificação
 

@@ -144,13 +144,6 @@ packages:
     category: cli-tools
     check_command: py -m pip show pypdf
 
-  - id: python-docx
-    name: python-docx (Word .docx read/write for python agent scripts)
-    type: pip
-    os: windows
-    category: cli-tools
-    check_command: py -m pip show python-docx
-
   - id: lxml
     name: lxml (fast XML/HTML parsing for python agent scripts)
     type: pip
@@ -252,31 +245,6 @@ packages:
     category: cli-tools
     check_command: playwright-cli --version
 
-  - id: npm:mcp-ssh-manager
-    name: SSH Manager CLI & MCP Server
-    type: mise
-    category: mise
-    check_command: ssh-manager --version
-
-  # MCP servers below run as agent child processes: no check_command on
-  # purpose — IsInstalled for backend IDs trusts `mise ls` installed&&active
-  # (internal/infra/toolchain/mise_manager.go), never a PATH probe.
-  - id: "npm:@brave/brave-search-mcp-server@2.1.4"
-    name: Brave Search MCP Server (agent web search)
-    type: mise
-    category: mise
-
-  - id: "npm:chrome-devtools-mcp@1.8.0"
-    name: Chrome DevTools MCP Server (browser automation)
-    type: mise
-    category: mise
-
-  - id: npm:stylelint
-    name: Stylelint CSS/SCSS Linter
-    type: mise
-    category: mise
-    check_command: stylelint --version
-
   - id: npm:typescript
     name: TypeScript compiler (tsc) for local type checks
     type: mise
@@ -289,15 +257,6 @@ packages:
     category: mise
     check_command: prettier --version
 
-  - id: npm:pyright
-    name: Pyright (Python type checker)
-    type: mise
-    category: mise
-    check_command: pyright --version
-
-  # Taplo is the TOML formatter/linter (taplo fmt / taplo lint), not a language
-  # server. The Arch family gets it from pacman (taplo-cli below); everywhere
-  # else it comes from npm.
   - id: npm:@taplo/cli
     name: Taplo (TOML formatter/linter)
     type: mise
@@ -320,15 +279,6 @@ packages:
     os: arch,cachyos
     check_command: opencode --version
 
-  - id: npm:command-code
-    name: CommandCode CLI
-    type: mise
-    category: ai-agents
-    check_command: cmdc --version
-
-  # ============================================================================
-  # Desktop Applications & Productivity Tools (Winget)
-  # ============================================================================
   - id: Microsoft.WindowsTerminal
     name: Windows Terminal
     type: winget
@@ -368,26 +318,6 @@ packages:
     os: arch
     category: desktop-apps
 
-  # ============================================================================
-  # Language Tooling (uv-only, every platform) — the checkers envctl-verify runs
-  # per stack. Tools install through `uv tool`, importable libraries through
-  # `uv pip install --system` (uv itself refuses on PEP 668 hosts — no override).
-  # ============================================================================
-  - id: pytest
-    name: pytest (Python test runner)
-    type: pip
-    category: python-tools
-    check_command: pytest --version
-
-  - id: sqlfluff
-    name: sqlfluff (SQL linter with dialect support)
-    type: pip
-    category: sql-tools
-    check_command: sqlfluff --version
-
-  # ============================================================================
-  # Debian / Ubuntu APT Core Packages (Linux VPS & Workstations)
-  # ============================================================================
   - id: git
     name: Git SCM
     type: apt
@@ -801,21 +731,6 @@ packages:
     category: cli-tools
     check_command: yq --version
 
-  - id: dust
-    name: dust (du alternative)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: dust --version
-
-  - id: hyperfine
-    name: hyperfine command-line benchmarking
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: hyperfine --version
-
-  # Container runtime — Ubuntu gets docker.io from apt; Arch had none until now.
   - id: docker
     name: Docker Engine
     type: pacman
@@ -830,40 +745,12 @@ packages:
     category: system
     check_command: docker compose version
 
-  - id: docker-buildx
-    name: Docker Buildx plugin
-    type: pacman
-    os: arch,cachyos
-    category: system
-    check_command: docker buildx version
-
-  - id: shellcheck
-    name: shellcheck (bash script linting)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: shellcheck --version
-
-  - id: shfmt
-    name: shfmt (shell script formatter)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: shfmt --version
-
   - id: ruff
     name: ruff Python linter
     type: pacman
     os: arch,cachyos
     category: cli-tools
     check_command: ruff --version
-
-  - id: tree
-    name: tree directory visualizer
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: tree --version
 
   - id: fzf
     name: fzf fuzzy finder
@@ -893,19 +780,6 @@ packages:
     category: cli-tools
     check_command: rg --version
 
-  - id: taplo-cli
-    name: Taplo TOML Language Server
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: taplo --version
-
-  # ============================================================================
-  # Arch desktop base absorbed from ambiente-desktop-cachyos 09-dev/dev-setup.sh
-  # (Task 02, probed 30/11: all in extra/; mise-owned runtimes nodejs/npm/pnpm/
-  # go/python/mise/uv stay out — bootstrap/providers own them, pacman would
-  # shadow the shims. mlocate does not exist — plocate is the replacement.)
-  # ============================================================================
   - id: 7zip
     name: 7-Zip archiver
     type: pacman
@@ -969,89 +843,12 @@ packages:
     category: cli-tools
     check_command: paccache --version
 
-  - id: python-yaml
-    name: pyyaml (YAML for python agent scripts)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-
-  - id: python-requests
-    name: requests (HTTP client for python agent scripts)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-
-  - id: python-openpyxl
-    name: openpyxl (Excel xlsx read/write for python agent scripts)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-
-  - id: python-beautifulsoup4
-    name: beautifulsoup4 (HTML parsing for python agent scripts)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-
-  - id: python-pypdf
-    name: pypdf (PDF for python agent scripts)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-
-  - id: python-docx
-    name: python-docx (Word for python agent scripts)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-
-  - id: python-lxml
-    name: lxml (HTML/XML for python agent scripts)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-
-  # ============================================================================
-  # Arch Linux / CachyOS — homelab toolbox (absorbed from CachyOS inventory
-  # 95-ambiente-cachyos: shell, dev CLI, backup, monitoring, build, mobile)
-  # All names verified with `pacman -Si` on CachyOS; check_commands verified
-  # live (heroic/sunshine included). apt/winget siblings are a follow-up after
-  # verification on those platforms — no guessing per policy.
-  # ============================================================================
   - id: eza
     name: eza (ls replacement, icons/grid)
     type: pacman
     os: arch,cachyos
     category: cli-tools
     check_command: eza --version
-
-  - id: zoxide
-    name: zoxide (frequent-dir jumper)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: zoxide --version
-
-  - id: direnv
-    name: direnv (per-project env via .envrc)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: direnv --version
-
-  - id: lazygit
-    name: lazygit (git staging UI)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: lazygit --version
-
-  - id: lazydocker
-    name: lazydocker (container/log viewer)
-    type: pacman
-    os: arch,cachyos
-    category: cli-tools
-    check_command: lazydocker --version
 
   - id: tmux
     name: tmux (persistent sessions)
@@ -1066,20 +863,6 @@ packages:
     os: arch,cachyos
     category: cli-tools
     check_command: sqlite3 --version
-
-  - id: restic
-    name: restic (real backup, not sync)
-    type: pacman
-    os: arch,cachyos
-    category: system
-    check_command: restic version
-
-  - id: rclone
-    name: rclone (backup transport)
-    type: pacman
-    os: arch,cachyos
-    category: system
-    check_command: rclone --version
 
   - id: rsync
     name: rsync remote file copy (Arch sibling of the apt entry)
@@ -1207,13 +990,6 @@ packages:
     os: arch,cachyos
     category: cli-tools
 
-  - id: msr-tools
-    name: msr-tools (rdmsr/wrmsr for BD-PROCHOT unlock on battery-less notebooks)
-    type: pacman
-    os: arch,cachyos
-    category: system
-    check_command: pacman -Q msr-tools
-
   - id: smartmontools
     name: smartmontools (SMART health monitoring)
     type: pacman
@@ -1227,18 +1003,6 @@ packages:
     os: arch,cachyos
     category: system
     check_command: hdparm -V
-
-  # ============================================================================
-  # Arch desktop media (absorbed from ambiente-desktop-cachyos 11-midia,
-  # Task 06, probed 30/11 live: gwenview/kdeconnect/solaar check_commands
-  # verified; strawberry has no install on this host so it ships without
-  # check_command and the manager falls back to `pacman -Q`)
-  # ============================================================================
-  - id: strawberry
-    name: Strawberry music player (foobar replacement on Linux)
-    type: pacman
-    os: arch,cachyos
-    category: desktop-apps
 
   - id: gwenview
     name: Gwenview image viewer

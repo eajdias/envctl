@@ -10,7 +10,7 @@ func TestMimeDefaultsCoverKitAssociations(t *testing.T) {
 	for _, pair := range mimeDefaults() {
 		seen[pair[1]] = true
 	}
-	for _, want := range []string{"vlc.desktop", "org.strawberrymusicplayer.strawberry.desktop", "org.kde.gwenview.desktop"} {
+	for _, want := range []string{"vlc.desktop", "org.kde.gwenview.desktop"} {
 		if !seen[want] {
 			t.Fatalf("mime defaults miss %s (kit 11-midia associations)", want)
 		}

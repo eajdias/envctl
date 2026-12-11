@@ -76,52 +76,6 @@ func missingCompositingKeys(haveBlock, haveUnredirect bool) []string {
 	return missing
 }
 
-// scxLoaderConfig renders the sched_ext loader config the validated host
-// applies: bpfland in Auto mode. The scheduler stays with the package default
-// when the file already exists — the merge is a full overwrite of a tiny
-// file, but only through the privileged apply step.
-func scxLoaderConfig() []byte {
-	return []byte(`default_sched = "scx_bpfland"
-default_mode = "Auto"
-`)
-}
-
-// lactConfigFor renders the LACT GPU control config for a detected AMD
-// device. The fan curve is the conservative Polaris profile the validated
-// host runs (ramp to 70°C, aggressive 75°C+, ceiling 85°C); performance level
-// stays auto so clocks are only raised when the workload asks. The device id
-// varies per machine — it always comes from the sysfs probe, never from a
-// hardcoded PCI id.
-func lactConfigFor(deviceID string) []byte {
-	return []byte(`version: 7
-daemon:
-  log_level: info
-  admin_group: wheel
-  disable_clocks_cleanup: false
-apply_settings_timer: 5
-current_profile: null
-auto_switch_profiles: false
-gpus:
-  "` + deviceID + `":
-    fan_control_enabled: true
-    fan_control_settings:
-      mode: curve
-      temperature_key: edge
-      interval_ms: 500
-      curve:
-        40: 0.2
-        55: 0.35
-        65: 0.55
-        75: 0.8
-        85: 1.0
-    performance_level: auto
-`)
-}
-
-// applyCmdlineParams adds the wanted kernel parameters to an existing cmdline
-// line, keeping every parameter already present and the parameter order of
-// the original. Parameters are matched by their full `key=value` or bare key
-// form; a wanted list is idempotent (second call is a no-op).
 func applyCmdlineParams(current string, wanted []string) string {
 	already := strings.Fields(current)
 	have := make(map[string]bool, len(already))
@@ -272,8 +226,7 @@ func amdgpuDevices(drmRoot string) []string {
 // CLI can tell the user what still needs a reboot or a manual confirmation.
 type GamingTuningResult struct {
 	KernelCmdlineChanged bool
-	ScxLoaderWritten     bool
-	LactWritten          bool
+	ScxLavdEnabled       bool
 	KwinrcWritten        bool
 	EdenInstalled        bool
 	RebootRequired       bool
@@ -300,11 +253,8 @@ func NewProvisionGamingTuningUseCase(fsManager *filesystem.FileSystemManager, lo
 func (uc *ProvisionGamingTuningUseCase) Provision(ctx context.Context) (*GamingTuningResult, error) {
 	res := &GamingTuningResult{}
 
-	if err := uc.provisionScxLoader(ctx, res); err != nil {
-		uc.logger.Warn("scx_loader config step failed: %v", err)
-	}
-	if err := uc.provisionLact(ctx, res); err != nil {
-		uc.logger.Warn("LACT config step failed: %v", err)
+	if err := uc.provisionScxLavd(ctx, res); err != nil {
+		uc.logger.Warn("scx_lavd enable step failed: %v", err)
 	}
 	if err := uc.provisionKernelCmdline(ctx, res); err != nil {
 		uc.logger.Warn("kernel cmdline step failed: %v", err)
@@ -319,64 +269,15 @@ func (uc *ProvisionGamingTuningUseCase) Provision(ctx context.Context) (*GamingT
 	return res, nil
 }
 
-// provisionScxLoader writes /etc/scx_loader/config.toml (scheduler choice)
-// when it does not already carry the wanted config.
-func (uc *ProvisionGamingTuningUseCase) provisionScxLoader(ctx context.Context, res *GamingTuningResult) error {
-	want := string(scxLoaderConfig())
-	if data, err := os.ReadFile(scxLoaderConfigPath); err == nil && string(data) == want {
-		uc.logger.Info("scx_loader config already correct")
-		return nil
+// provisionScxLavd enables scx_lavd directly (the managed workstation runs
+// the scheduler itself, not via scx_loader/bpfland). Reversible in seconds:
+// `systemctl disable --now scx_lavd` returns to the kernel default scheduler.
+func (uc *ProvisionGamingTuningUseCase) provisionScxLavd(ctx context.Context, res *GamingTuningResult) error {
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "scx_lavd"); err != nil {
+		return fmt.Errorf("cannot enable scx_lavd: %w", err)
 	}
-	if err := executil.RunPrivileged(ctx, "tee", scxLoaderConfigPath); err != nil {
-		return fmt.Errorf("cannot write %s: %w", scxLoaderConfigPath, err)
-	}
-	// Write through a temp file then mv, so a partial write never lands on a
-	// live config. The mkstemp approach gives us the sudo pattern: the whole
-	// operation is one sudo call chain.
-	if err := executil.RunPrivileged(ctx, "bash", "-c",
-		fmt.Sprintf("printf '%s' > %s.envctl-tmp && mv %s.envctl-tmp %s", want, scxLoaderConfigPath, scxLoaderConfigPath, scxLoaderConfigPath)); err != nil {
-		return fmt.Errorf("cannot write %s: %w", scxLoaderConfigPath, err)
-	}
-	res.ScxLoaderWritten = true
-	uc.logger.Info("scx_loader config written (bpfland/Auto)")
-	// Enable the loader service only when the file actually changed.
-	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "scx_loader"); err != nil {
-		return fmt.Errorf("cannot enable scx_loader: %w", err)
-	}
-	return nil
-}
-
-// provisionLact writes /etc/lact/config.yaml for the first AMD GPU found,
-// with the conservative fan curve. Skips entirely on hosts without AMD.
-func (uc *ProvisionGamingTuningUseCase) provisionLact(ctx context.Context, res *GamingTuningResult) error {
-	device := hostAmdgpuDevice()
-	if device == "" {
-		uc.logger.Info("no AMD GPU detected; LACT config skipped")
-		return nil
-	}
-	// The device id registered by LACT is the PCI id, not the sysfs path:
-	// derive "VVVV:DDDD-..." from the sysfs device tree when available, else
-	// fall back to the sysfs path (LACT accepts both).
-	deviceID := device
-	if data, err := os.ReadFile(filepath.Join(device, "uevent")); err == nil {
-		deviceID = parsePCIIDFromUevent(string(data), deviceID)
-	}
-	uc.logger.Info("LACT device: %s", deviceID)
-
-	want := string(lactConfigFor(deviceID))
-	if data, err := os.ReadFile(lactConfigPath); err == nil && string(data) == want {
-		uc.logger.Info("LACT config already correct")
-		return nil
-	}
-	if err := executil.RunPrivileged(ctx, "bash", "-c",
-		fmt.Sprintf("printf '%s' > %s.envctl-tmp && mv %s.envctl-tmp %s", want, lactConfigPath, lactConfigPath, lactConfigPath)); err != nil {
-		return fmt.Errorf("cannot write %s: %w", lactConfigPath, err)
-	}
-	res.LactWritten = true
-	uc.logger.Info("LACT config written (fan curve + auto performance level)")
-	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "lactd"); err != nil {
-		return fmt.Errorf("cannot enable lactd: %w", err)
-	}
+	res.ScxLavdEnabled = true
+	uc.logger.Info("scx_lavd enabled")
 	return nil
 }
 
@@ -389,9 +290,6 @@ func (uc *ProvisionGamingTuningUseCase) provisionKernelCmdline(ctx context.Conte
 		return fmt.Errorf("cannot read %s: %w", limineDefault, err)
 	}
 	wanted := append([]string{}, gamingKernelParams...)
-	if amdgpuModulePresent("/sys/module/amdgpu") {
-		wanted = append(wanted, gamingAMDKernelParams...)
-	}
 	wanted = append(wanted, gamingPanicParams...)
 	merged := applyLimineCmdline(data, wanted)
 	if string(merged) == string(data) {
@@ -565,31 +463,4 @@ Categories=Game;Emulator;
 `, appImage)
 	_, err = uc.fsManager.WriteWithBackup(dest, []byte(content), 0o644)
 	return err
-}
-
-// parsePCIIDFromUevent extracts the full LACT device id from a sysfs uevent
-// file. LACT v7 keys GPUs by "PCI_ID-PCI_SUBSYS_ID-PCI_SLOT_NAME" (for
-// example "1002:6FDF-1002:0B31-0000:01:00.0"); a bare PCI_ID would not match
-// the device and the fan curve would stay inert. Falls back to the given
-// default when a required field is absent.
-func parsePCIIDFromUevent(uevent, fallback string) string {
-	fields := map[string]string{}
-	for _, line := range strings.Split(uevent, "\n") {
-		if k, v, ok := strings.Cut(line, "="); ok {
-			fields[k] = v
-		}
-	}
-	id := fields["PCI_ID"]
-	if id == "" {
-		return fallback
-	}
-	subsys := fields["PCI_SUBSYS_ID"]
-	slot := fields["PCI_SLOT_NAME"]
-	if subsys != "" {
-		id += "-" + subsys
-	}
-	if slot != "" {
-		id += "-" + slot
-	}
-	return id
 }
