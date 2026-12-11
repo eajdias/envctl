@@ -190,6 +190,12 @@ packages:
     os: arch,cachyos
     category: gaming
 
+  - id: libva-utils
+    name: VA-API utilities (vainfo radeonsi validation)
+    type: pacman
+    os: arch,cachyos
+    category: gaming
+
   # Filesystem helpers for game libraries on external disks
   - id: exfatprogs
     name: exFAT userspace tools (external SSD game libraries)
