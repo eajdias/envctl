@@ -13,6 +13,14 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Changed
+
+- **Doctor não exige binário deployado em execução de fonte:** os
+  checks `Envctl / PATH` e `Envctl / Binary freshness` viram `INFO`
+  para build `dev`/`go run` (checkout + toolchain são o caminho de
+  invocação; nenhum binário permanente é esperado). Binário
+  versionado em uso fora do PATH ou atrás do checkout segue `WARN`.
+
 ### Removed
 
 - **envctl-verify removido:** o verificador local universal

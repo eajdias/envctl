@@ -190,16 +190,28 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 	// bootstrap runs `envctl doctor` from a shell the bootstrap cannot refresh,
 	// so the audit (not the install) is what confirms the binary is reachable.
 	if envctlPath, err := exec.LookPath("envctl"); err != nil || envctlPath == "" {
-		pathHint := "add the install dir (~/.local/bin) to PATH, then open a new shell (install via bootstrap.sh if missing)"
-		if runtime.GOOS == "windows" {
-			pathHint = "run 'bootstrap.ps1 -Force' (Windows) or add the install dir to PATH, then open a new shell"
+		if uc.envctlVersion == "" || uc.envctlVersion == "dev" {
+			// Source/dev run (go run or a dev build): no deployed binary is
+			// expected on this machine — the checkout + Go toolchain are the
+			// invocation path, so absence from PATH is context, not a defect.
+			addDiag(entity.Info(
+				"Envctl",
+				"PATH",
+				"envctl not on PATH — source/dev run, no deployed binary expected",
+				"",
+			))
+		} else {
+			pathHint := "add the install dir (~/.local/bin) to PATH, then open a new shell (install via bootstrap.sh if missing)"
+			if runtime.GOOS == "windows" {
+				pathHint = "run 'bootstrap.ps1 -Force' (Windows) or add the install dir to PATH, then open a new shell"
+			}
+			addDiag(entity.Warn(
+				"Envctl",
+				"PATH",
+				"envctl is not on PATH — the bootstrap install dir was not persisted",
+				pathHint,
+			))
 		}
-		addDiag(entity.Warn(
-			"Envctl",
-			"PATH",
-			"envctl is not on PATH — the bootstrap install dir was not persisted",
-			pathHint,
-		))
 	} else {
 		addDiag(entity.OK(
 			"Envctl",
@@ -627,6 +639,19 @@ func (uc *DoctorAuditUseCase) auditEnvctlFreshness(ctx context.Context, addDiag 
 	}
 	describe, err := uc.gitDescribe(ctx, repoDir)
 	if err != nil || strings.TrimSpace(describe) == "" {
+		uc.checkLatestRelease(ctx, addDiag)
+		return
+	}
+	if uc.envctlVersion == "dev" {
+		// Dev/source build: there is no version contract to compare against
+		// the checkout (go run compiles the current templates every time),
+		// so record context instead of a stale-binary warning.
+		addDiag(entity.Info(
+			"Envctl",
+			"Binary freshness",
+			"dev/source build — freshness comparison applies to versioned binaries",
+			"",
+		))
 		uc.checkLatestRelease(ctx, addDiag)
 		return
 	}
