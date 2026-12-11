@@ -55,7 +55,7 @@ func (uc *DoctorAuditUseCase) auditOpenCodeMCPRefs(ctx context.Context, addDiag 
 func (uc *DoctorAuditUseCase) auditSkills(addDiag func(entity.Diagnostic)) {
 	if skillsDir, expandErr := uc.fsManager.ExpandUserPath("~/.config/opencode/skills"); expandErr == nil {
 		uc.auditSkillTree("Skills", skillsDir, addDiag)
-		uc.auditSkillsContentParity("Skills", skillsDir, addDiag)
+		uc.auditSkillsContentParity(skillsDir, addDiag)
 	}
 }
 
@@ -230,7 +230,7 @@ func (uc *DoctorAuditUseCase) auditAgentsIdentityCoverage(addDiag func(entity.Di
 // it), so without this a tree that never converged stays green. Files the
 // sources don't declare (backups, local additions) are ignored: only the
 // managed set is audited.
-func (uc *DoctorAuditUseCase) auditSkillsContentParity(system, skillsDir string, addDiag func(entity.Diagnostic)) {
+func (uc *DoctorAuditUseCase) auditSkillsContentParity(skillsDir string, addDiag func(entity.Diagnostic)) {
 	if !uc.fsManager.Exists(skillsDir) {
 		return // the tree check owns a missing directory
 	}
@@ -271,7 +271,7 @@ func (uc *DoctorAuditUseCase) auditSkillsContentParity(system, skillsDir string,
 			suffix = fmt.Sprintf(" and %d more", len(bad)-5)
 		}
 		addDiag(entity.Warn(
-			system,
+			"Skills",
 			"Skills content",
 			fmt.Sprintf("%d of %d skill file(s) differ from the embedded sources: %s%s", len(bad), checked, strings.Join(shown, ", "), suffix),
 			"run 'envctl run skills' to re-sync",
@@ -279,7 +279,7 @@ func (uc *DoctorAuditUseCase) auditSkillsContentParity(system, skillsDir string,
 		return
 	}
 	addDiag(entity.OK(
-		system,
+		"Skills",
 		"Skills content",
 		fmt.Sprintf("%d skill file(s) match the embedded sources", checked),
 	))

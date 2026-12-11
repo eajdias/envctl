@@ -236,7 +236,7 @@ func (uc *ProvisionDesktopRedeUseCase) ensureMountDirs(opts DesktopRedeOptions, 
 			res.Applied = append(res.Applied, "would ensure mount dir "+dir)
 			continue
 		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
 			uc.note(res, "mount dir "+dir+" not creatable (no privilege?)")
 			continue
 		}
@@ -249,8 +249,12 @@ func (uc *ProvisionDesktopRedeUseCase) provisionChrony(ctx context.Context, opts
 	if opts.DryRun {
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "disable", "--now", "systemd-timesyncd")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "chronyd")
+	if err := executil.RunPrivileged(ctx, "systemctl", "disable", "--now", "systemd-timesyncd"); err != nil {
+		uc.note(res, "systemd-timesyncd disable failed; chrony may conflict")
+	}
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "chronyd"); err != nil {
+		uc.note(res, "chronyd enable failed")
+	}
 }
 
 func (uc *ProvisionDesktopRedeUseCase) provisionTimesyncd(ctx context.Context, opts DesktopRedeOptions, res *DesktopRedeResult) {
@@ -258,7 +262,10 @@ func (uc *ProvisionDesktopRedeUseCase) provisionTimesyncd(ctx context.Context, o
 		res.Applied = append(res.Applied, "would keep systemd-timesyncd (notebook default, no chrony)")
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "systemd-timesyncd")
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "systemd-timesyncd"); err != nil {
+		uc.note(res, "systemd-timesyncd enable failed")
+		return
+	}
 	uc.note(res, "timesyncd kept (notebook default; chrony would conflict)")
 }
 
@@ -277,7 +284,9 @@ func (uc *ProvisionDesktopRedeUseCase) provisionSSHDesktop(ctx context.Context, 
 	if opts.DryRun {
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "sshd")
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "sshd"); err != nil {
+		uc.note(res, "sshd enable failed")
+	}
 }
 
 func (uc *ProvisionDesktopRedeUseCase) provisionSSHNotebook(ctx context.Context, opts DesktopRedeOptions, res *DesktopRedeResult) {
@@ -285,7 +294,9 @@ func (uc *ProvisionDesktopRedeUseCase) provisionSSHNotebook(ctx context.Context,
 	if opts.DryRun {
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "sshd")
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "sshd"); err != nil {
+		uc.note(res, "sshd enable failed")
+	}
 }
 
 func (uc *ProvisionDesktopRedeUseCase) provisionUFWBase(ctx context.Context, opts DesktopRedeOptions, res *DesktopRedeResult) {
@@ -295,11 +306,21 @@ func (uc *ProvisionDesktopRedeUseCase) provisionUFWBase(ctx context.Context, opt
 	}
 	// Additive only: `ufw --force reset` would drop tailnet/SSH rules and lock
 	// out a remote session. Rules below are idempotent (ufw skips duplicates).
-	_ = executil.RunPrivileged(ctx, "ufw", "default", "deny", "incoming")
-	_ = executil.RunPrivileged(ctx, "ufw", "default", "allow", "outgoing")
-	_ = executil.RunPrivileged(ctx, "ufw", "allow", "from", "192.168.0.0/16", "to", "any", "port", "22", "proto", "tcp")
-	_ = executil.RunPrivileged(ctx, "ufw", "--force", "enable")
-	res.Applied = append(res.Applied, "ufw base policy (additive)")
+	ufwFailed := false
+	for _, args := range [][]string{
+		{"ufw", "default", "deny", "incoming"},
+		{"ufw", "default", "allow", "outgoing"},
+		{"ufw", "allow", "from", "192.168.0.0/16", "to", "any", "port", "22", "proto", "tcp"},
+		{"ufw", "--force", "enable"},
+	} {
+		if err := executil.RunPrivileged(ctx, args...); err != nil {
+			uc.note(res, "ufw step failed: "+strings.Join(args, " "))
+			ufwFailed = true
+		}
+	}
+	if !ufwFailed {
+		res.Applied = append(res.Applied, "ufw base policy (additive)")
+	}
 }
 
 func (uc *ProvisionDesktopRedeUseCase) provisionAvahi(ctx context.Context, opts DesktopRedeOptions, res *DesktopRedeResult) {
@@ -307,8 +328,11 @@ func (uc *ProvisionDesktopRedeUseCase) provisionAvahi(ctx context.Context, opts 
 		res.Applied = append(res.Applied, "would enable avahi-daemon (Steam Link/Remote Play/DIAL parity)")
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "avahi-daemon")
-	res.Applied = append(res.Applied, "avahi-daemon enabled")
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "avahi-daemon"); err != nil {
+		uc.note(res, "avahi-daemon enable failed")
+	} else {
+		res.Applied = append(res.Applied, "avahi-daemon enabled")
+	}
 }
 
 func (uc *ProvisionDesktopRedeUseCase) provisionNSSwitch(ctx context.Context, opts DesktopRedeOptions, res *DesktopRedeResult) {
@@ -361,8 +385,11 @@ func (uc *ProvisionDesktopRedeUseCase) provisionSnapper(ctx context.Context, opt
 			return
 		}
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "fstrim.timer")
-	res.Applied = append(res.Applied, "fstrim.timer enabled")
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "fstrim.timer"); err != nil {
+		uc.note(res, "fstrim.timer enable failed")
+	} else {
+		res.Applied = append(res.Applied, "fstrim.timer enabled")
+	}
 	uc.note(res, "snapper root config: run `snapper -c root create-config /` once if absent (manual, one-time)")
 }
 
@@ -393,15 +420,21 @@ func (uc *ProvisionDesktopRedeUseCase) provisionSmartdNotebook(ctx context.Conte
 		uc.note(res, "smartd.conf has no DEVICESCAN line; left untouched")
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "cp", "-a", desktopSmartdConf, desktopSmartdBackup)
+	if err := executil.RunPrivileged(ctx, "cp", "-a", desktopSmartdConf, desktopSmartdBackup); err != nil {
+		uc.note(res, "smartd backup failed; conf untouched")
+		return
+	}
 	if err := executil.RunPrivileged(ctx, "bash", "-c",
 		fmt.Sprintf("printf '%s' > %s.envctl-tmp && mv %s.envctl-tmp %s", escapePercent(updated), desktopSmartdConf, desktopSmartdConf, desktopSmartdConf)); err != nil {
 		uc.logger.Warn("cannot write smartd.conf: %v", err)
 		res.Skipped = append(res.Skipped, "smartd write failed (no sudo?)")
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "restart", "smartd")
-	res.Applied = append(res.Applied, "smartd -n standby (backup kept)")
+	if err := executil.RunPrivileged(ctx, "systemctl", "restart", "smartd"); err != nil {
+		uc.note(res, "smartd restart failed")
+	} else {
+		res.Applied = append(res.Applied, "smartd -n standby (backup kept)")
+	}
 }
 
 func (uc *ProvisionDesktopRedeUseCase) provisionHdparmIdle(ctx context.Context, opts DesktopRedeOptions, res *DesktopRedeResult) {
@@ -426,8 +459,18 @@ func (uc *ProvisionDesktopRedeUseCase) provisionHdparmIdle(ctx context.Context, 
 			return
 		}
 	}
-	_ = executil.RunPrivileged(ctx, "bash", "-c", "chmod 0755 /usr/local/bin/hdparm-idle.sh")
-	_ = executil.RunPrivileged(ctx, "systemctl", "daemon-reload")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "hdparm-idle.timer")
-	res.Applied = append(res.Applied, "hdparm-idle standby installed (1h idle -> -y)")
+	hdparmFailed := false
+	for _, args := range [][]string{
+		{"bash", "-c", "chmod 0755 /usr/local/bin/hdparm-idle.sh"}, // #nosec G204 -- fixed literal command, no external input
+		{"systemctl", "daemon-reload"},
+		{"systemctl", "enable", "--now", "hdparm-idle.timer"},
+	} {
+		if err := executil.RunPrivileged(ctx, args...); err != nil {
+			uc.note(res, "hdparm-idle activation step failed: "+strings.Join(args, " "))
+			hdparmFailed = true
+		}
+	}
+	if !hdparmFailed {
+		res.Applied = append(res.Applied, "hdparm-idle standby installed (1h idle -> -y)")
+	}
 }

@@ -408,7 +408,9 @@ func (uc *ProvisionDesktopTuningUseCase) provisionZRAMDesktop(ctx context.Contex
 func (uc *ProvisionDesktopTuningUseCase) provisionSysctlDesktop(ctx context.Context, opts DesktopTuningOptions, res *DesktopTuningResult) {
 	uc.writePrivileged(ctx, opts, res, desktopSysctlPerfPath, desktopSysctlPerfConf(), "sysctl 99-cachyos-perf")
 	if !opts.DryRun {
-		_ = executil.RunPrivileged(ctx, "sysctl", "--system")
+		if err := executil.RunPrivileged(ctx, "sysctl", "--system"); err != nil {
+			uc.note("sysctl --system reload failed", res)
+		}
 	}
 }
 
@@ -452,7 +454,9 @@ func (uc *ProvisionDesktopTuningUseCase) provisionTmpfs(ctx context.Context, opt
 func (uc *ProvisionDesktopTuningUseCase) provisionHDDUdev(ctx context.Context, opts DesktopTuningOptions, res *DesktopTuningResult) {
 	uc.writePrivileged(ctx, opts, res, desktopHDDUdevPath, desktopHDDUdevRules(), "udev HDD perf rules")
 	if !opts.DryRun {
-		_ = executil.RunPrivileged(ctx, "udevadm", "control", "--reload-rules")
+		if err := executil.RunPrivileged(ctx, "udevadm", "control", "--reload-rules"); err != nil {
+			uc.note("udev rules reload failed", res)
+		}
 	}
 }
 
@@ -461,7 +465,9 @@ func (uc *ProvisionDesktopTuningUseCase) provisionMakepkg(ctx context.Context, o
 	if opts.DryRun {
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "bash", "-c", "ccache -M "+ccacheSizeForProfile(opts.Profile, hw.diskFreeBytes))
+	if err := executil.RunPrivileged(ctx, "bash", "-c", "ccache -M "+ccacheSizeForProfile(opts.Profile, hw.diskFreeBytes)); err != nil { // #nosec G204 -- size derives from numeric hardware detection, never user input
+		uc.note("ccache size config failed", res)
+	}
 }
 
 func (uc *ProvisionDesktopTuningUseCase) provisionGovernor(ctx context.Context, opts DesktopTuningOptions, res *DesktopTuningResult) {
@@ -490,7 +496,9 @@ func (uc *ProvisionDesktopTuningUseCase) provisionGovernor(ctx context.Context, 
 		return
 	}
 	res.Applied = append(res.Applied, "cpupower GOVERNOR=performance")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "cpupower.service")
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "cpupower.service"); err != nil {
+		uc.note("cpupower.service enable failed", res)
+	}
 	res.RebootRequired = true
 }
 
@@ -502,13 +510,25 @@ func (uc *ProvisionDesktopTuningUseCase) provisionPowerProfilesFix(ctx context.C
 	if data, err := os.ReadFile(desktopPowerProfilesBin); err == nil {
 		first, _, _ := strings.Cut(string(data), "\n")
 		if strings.TrimSpace(first) == "#!/usr/bin/env python3" {
-			_ = executil.RunPrivileged(ctx, "sed", "-i", "1s|#!/usr/bin/env python3|#!/usr/bin/python3|", desktopPowerProfilesBin)
-			res.Applied = append(res.Applied, "powerprofilesctl shebang fix (mise python breaks env lookup)")
+			if err := executil.RunPrivileged(ctx, "sed", "-i", "1s|#!/usr/bin/env python3|#!/usr/bin/python3|", desktopPowerProfilesBin); err != nil {
+				uc.note("powerprofilesctl shebang fix failed", res)
+			} else {
+				res.Applied = append(res.Applied, "powerprofilesctl shebang fix (mise python breaks env lookup)")
+			}
 		}
 	}
-	_ = executil.RunPrivileged(ctx, "powerprofilesctl", "set", "performance")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "power-profiles-daemon")
-	res.Applied = append(res.Applied, "power profile performance")
+	ppFailed := false
+	if err := executil.RunPrivileged(ctx, "powerprofilesctl", "set", "performance"); err != nil {
+		uc.note("powerprofilesctl set performance failed", res)
+		ppFailed = true
+	}
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "power-profiles-daemon"); err != nil {
+		uc.note("power-profiles-daemon enable failed", res)
+		ppFailed = true
+	}
+	if !ppFailed {
+		res.Applied = append(res.Applied, "power profile performance")
+	}
 }
 
 func (uc *ProvisionDesktopTuningUseCase) provisionPipeWireQuantum(opts DesktopTuningOptions, res *DesktopTuningResult) {
@@ -617,11 +637,21 @@ func (uc *ProvisionDesktopTuningUseCase) provisionBDProchot(ctx context.Context,
 			return
 		}
 	}
-	_ = executil.RunPrivileged(ctx, "bash", "-c", "chmod 0755 /usr/local/bin/disable-bd-prochot.sh")
-	_ = executil.RunPrivileged(ctx, "systemctl", "daemon-reload")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "disable-bd-prochot.service")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "disable-bd-prochot-resume.service")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", "disable-bd-prochot-monitor.timer")
-	res.Applied = append(res.Applied, "BD-PROCHOT unlock installed (msr-tools + boot/resume/monitor)")
+	bdFailed := false
+	for _, args := range [][]string{
+		{"bash", "-c", "chmod 0755 /usr/local/bin/disable-bd-prochot.sh"}, // #nosec G204 -- fixed literal command, no external input
+		{"systemctl", "daemon-reload"},
+		{"systemctl", "enable", "--now", "disable-bd-prochot.service"},
+		{"systemctl", "enable", "disable-bd-prochot-resume.service"},
+		{"systemctl", "enable", "--now", "disable-bd-prochot-monitor.timer"},
+	} {
+		if err := executil.RunPrivileged(ctx, args...); err != nil {
+			uc.note("BD-PROCHOT activation step failed: "+strings.Join(args, " "), res)
+			bdFailed = true
+		}
+	}
+	if !bdFailed {
+		res.Applied = append(res.Applied, "BD-PROCHOT unlock installed (msr-tools + boot/resume/monitor)")
+	}
 	res.RebootRequired = true
 }

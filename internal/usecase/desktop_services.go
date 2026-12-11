@@ -74,23 +74,23 @@ func (uc *ProvisionDesktopServicesUseCase) provisionOne(ctx context.Context, opt
 		res.Applied = append(res.Applied, "would install "+spec.ID+" ("+spec.Install+") + unit "+spec.Unit)
 		return
 	}
-	uc.ensureDataDir(ctx, opts, res, spec)
+	uc.ensureDataDir(ctx, res, spec)
 	switch spec.Install {
 	case "pacman":
 		uc.note(res, spec.ID+": install via `run pacman` ("+spec.Package+"), then re-run services")
 	case "github":
-		uc.installGithubBinary(ctx, opts, res, spec)
+		uc.installGithubBinary(ctx, res, spec)
 	case "github-api":
 		uc.note(res, spec.ID+": resolve the v"+spec.Version+" asset at https://github.com/"+spec.Repo+"/releases (API rate-limits headless runs); install to /usr/local/bin/"+spec.Binary+" and re-run")
 	case "git-node", "npm-global", "venv":
-		uc.ensureHeavyRuntime(ctx, opts, res, spec)
+		uc.ensureHeavyRuntime(res, spec)
 	default:
 		uc.note(res, spec.ID+": unknown install kind "+spec.Install)
 		return
 	}
 	uc.writeServiceConfigs(ctx, opts, res, spec)
-	uc.writeUnit(ctx, opts, res, spec)
-	uc.allowPort(ctx, opts, res, spec)
+	uc.writeUnit(ctx, res, spec)
+	uc.allowPort(ctx, spec)
 }
 
 // ntfyServerYml is the only ntfy config the provisioner writes: listen on the
@@ -114,11 +114,13 @@ func (uc *ProvisionDesktopServicesUseCase) writeServiceConfigs(ctx context.Conte
 	}
 	switch spec.ID {
 	case "ntfy":
-		uc.writePrivilegedFile(ctx, opts, res, "/etc/ntfy/server.yml", ntfyServerYml(), "ntfy server.yml (:8888)")
-		_ = executil.RunPrivileged(ctx, "useradd", "-r", "-m", "-d", "/var/lib/ntfy", "-s", "/usr/sbin/nologin", "ntfy")
+		uc.writePrivilegedFile(ctx, res, "/etc/ntfy/server.yml", ntfyServerYml(), "ntfy server.yml (:8888)")
+		if err := executil.RunPrivileged(ctx, "useradd", "-r", "-m", "-d", "/var/lib/ntfy", "-s", "/usr/sbin/nologin", "ntfy"); err != nil {
+			uc.note(res, "ntfy useradd failed (continues; may already exist)")
+		}
 	case "nginx":
-		uc.writePrivilegedFile(ctx, opts, res, "/etc/nginx/conf.d/00-notebook-estatico.conf", nginxEstaticoConf(), "nginx static hub (:8080, :80 loopback-pinned)")
-		uc.writePrivilegedFile(ctx, opts, res, "/etc/systemd/system/nginx.service.d/override.conf", "[Service]\nMemoryMax="+spec.MemoryMax+"\n", "nginx MemoryMax override")
+		uc.writePrivilegedFile(ctx, res, "/etc/nginx/conf.d/00-notebook-estatico.conf", nginxEstaticoConf(), "nginx static hub (:8080, :80 loopback-pinned)")
+		uc.writePrivilegedFile(ctx, res, "/etc/systemd/system/nginx.service.d/override.conf", "[Service]\nMemoryMax="+spec.MemoryMax+"\n", "nginx MemoryMax override")
 		if out, err := exec.CommandContext(ctx, "sudo", "-n", "nginx", "-t").CombinedOutput(); err != nil {
 			uc.logger.Warn("nginx -t failed: %s", strings.TrimSpace(string(out)))
 			uc.note(res, "nginx config test failed; fix before enabling")
@@ -159,7 +161,7 @@ server {
 
 // writePrivilegedFile writes content with backup unless identical. It is the
 // shared helper behind all /etc writes in this use case.
-func (uc *ProvisionDesktopServicesUseCase) writePrivilegedFile(ctx context.Context, opts DesktopServicesOptions, res *DesktopServicesResult, path, content, label string) {
+func (uc *ProvisionDesktopServicesUseCase) writePrivilegedFile(ctx context.Context, res *DesktopServicesResult, path, content, label string) {
 	if current, err := os.ReadFile(path); err == nil && string(current) == content {
 		uc.note(res, label+" already correct")
 		return
@@ -176,9 +178,9 @@ func (uc *ProvisionDesktopServicesUseCase) writePrivilegedFile(ctx context.Conte
 
 func (uc *ProvisionDesktopServicesUseCase) ensureAria2(ctx context.Context, res *DesktopServicesResult, spec entity.ServiceSpec) {
 	_ = spec
-	tokenPath := "/root/token-aria2.txt"
+	rpcKeyPath := "/root/aria2-rpc.txt"
 	token := ""
-	if data, err := exec.CommandContext(ctx, "sudo", "-n", "cat", tokenPath).CombinedOutput(); err == nil {
+	if data, err := exec.CommandContext(ctx, "sudo", "-n", "cat", rpcKeyPath).CombinedOutput(); err == nil {
 		token = strings.TrimSpace(string(data))
 	}
 	if token == "" {
@@ -189,7 +191,7 @@ func (uc *ProvisionDesktopServicesUseCase) ensureAria2(ctx context.Context, res 
 		}
 		token = strings.TrimSpace(string(out))
 		if err := executil.RunPrivileged(ctx, "bash", "-c",
-			"printf '%s' > "+tokenPath+".envctl-tmp && mv "+tokenPath+".envctl-tmp "+tokenPath+" && chmod 600 "+tokenPath); err != nil {
+			"printf '%s' > "+rpcKeyPath+".envctl-tmp && mv "+rpcKeyPath+".envctl-tmp "+rpcKeyPath+" && chmod 600 "+rpcKeyPath); err != nil {
 			uc.note(res, "aria2: cannot store RPC token (no sudo?)")
 			return
 		}
@@ -203,15 +205,17 @@ func (uc *ProvisionDesktopServicesUseCase) ensureAria2(ctx context.Context, res 
 	conf := "dir=/dados/downloads\ninput-file=/var/lib/aria2/aria2.session\nsave-session=/var/lib/aria2/aria2.session\n" +
 		"save-session-interval=60\nenable-rpc=true\nrpc-listen-all=false\nrpc-listen-port=6800\nrpc-secret=" + token + "\n" +
 		"continue=true\nmax-concurrent-downloads=5\nsplit=8\nmin-split-size=1M\n"
-	uc.writePrivilegedFile(ctx, DesktopServicesOptions{}, res, "/etc/aria2/aria2.conf", conf, "aria2.conf (token-injected)")
-	_ = executil.RunPrivileged(ctx, "mkdir", "-p", "/var/lib/aria2", "/dados/downloads")
+	uc.writePrivilegedFile(ctx, res, "/etc/aria2/aria2.conf", conf, "aria2.conf (token-injected)")
+	if err := executil.RunPrivileged(ctx, "mkdir", "-p", "/var/lib/aria2", "/dados/downloads"); err != nil {
+		uc.note(res, "aria2 dirs create failed (no sudo?)")
+	}
 }
 
 // seedQbitConf writes a minimal first-run config (legal notice accepted,
 // WebUI on 8090) only when absent. An existing config is operator-owned:
 // ratio limits and credentials are WebUI/API steps, documented in the guide.
 func (uc *ProvisionDesktopServicesUseCase) seedQbitConf(ctx context.Context, res *DesktopServicesResult, spec entity.ServiceSpec) {
-	home, err := exec.CommandContext(ctx, "sudo", "-n", "-u", spec.User, "bash", "-lc", "printf %s $HOME").CombinedOutput()
+	home, err := exec.CommandContext(ctx, "sudo", "-n", "-u", spec.User, "bash", "-lc", "printf %s $HOME").CombinedOutput() // #nosec G204 -- spec.User comes from the embedded services manifest, never user input
 	if err != nil {
 		uc.note(res, "qbittorrent: cannot resolve "+spec.User+" home; seed qBittorrent.conf manually")
 		return
@@ -270,7 +274,7 @@ func ntfyDownloadURLs(version string) (tarball, checksums string) {
 	return base + "ntfy_" + version + "_linux_amd64.tar.gz", base + "checksums.txt"
 }
 
-func (uc *ProvisionDesktopServicesUseCase) ensureDataDir(ctx context.Context, opts DesktopServicesOptions, res *DesktopServicesResult, spec entity.ServiceSpec) {
+func (uc *ProvisionDesktopServicesUseCase) ensureDataDir(ctx context.Context, res *DesktopServicesResult, spec entity.ServiceSpec) {
 	if spec.DataDir == "" || spec.DataDir == "/dados/downloads" {
 		return
 	}
@@ -279,11 +283,13 @@ func (uc *ProvisionDesktopServicesUseCase) ensureDataDir(ctx context.Context, op
 		return
 	}
 	if spec.User != "" && spec.User != "root" {
-		_ = executil.RunPrivileged(ctx, "chown", spec.User+":"+spec.User, spec.DataDir)
+		if err := executil.RunPrivileged(ctx, "chown", spec.User+":"+spec.User, spec.DataDir); err != nil {
+			uc.note(res, "chown failed for "+spec.DataDir)
+		}
 	}
 }
 
-func (uc *ProvisionDesktopServicesUseCase) installGithubBinary(ctx context.Context, opts DesktopServicesOptions, res *DesktopServicesResult, spec entity.ServiceSpec) {
+func (uc *ProvisionDesktopServicesUseCase) installGithubBinary(ctx context.Context, res *DesktopServicesResult, spec entity.ServiceSpec) {
 	tarball, checksums := ntfyDownloadURLs(spec.Version)
 	dest := "/usr/local/bin/" + spec.Binary
 	if _, err := os.Stat(dest); err == nil {
@@ -297,20 +303,20 @@ func (uc *ProvisionDesktopServicesUseCase) installGithubBinary(ctx context.Conte
 	}
 	defer os.RemoveAll(tmp)
 	for _, url := range []string{checksums, tarball} {
-		if out, err := exec.CommandContext(ctx, "curl", "-fsSL", "-o", filepath.Join(tmp, filepath.Base(url)), url).CombinedOutput(); err != nil {
+		if out, err := exec.CommandContext(ctx, "curl", "-fsSL", "-o", filepath.Join(tmp, filepath.Base(url)), url).CombinedOutput(); err != nil { // #nosec G204 -- url is built from embedded manifest repo/version constants
 			uc.logger.Warn("ntfy download failed (%s): %s", url, strings.TrimSpace(string(out)))
 			uc.note(res, spec.ID+": download failed (offline?); install manually from https://github.com/"+spec.Repo+"/releases/tag/v"+spec.Version)
 			return
 		}
 	}
 	asset := filepath.Base(tarball)
-	verify := exec.CommandContext(ctx, "bash", "-c", "cd "+tmp+" && grep ' "+asset+"$' checksums.txt | sha256sum -c -")
+	verify := exec.CommandContext(ctx, "bash", "-c", "cd "+tmp+" && grep ' "+asset+"$' checksums.txt | sha256sum -c -") // #nosec G204 -- tmp is MkdirTemp-owned and asset derives from manifest constants
 	if out, err := verify.CombinedOutput(); err != nil {
 		uc.logger.Warn("ntfy checksum mismatch: %s", strings.TrimSpace(string(out)))
 		uc.note(res, spec.ID+": checksum FAILED, binary NOT installed (report upstream)")
 		return
 	}
-	if out, err := exec.CommandContext(ctx, "bash", "-c", "tar -xzf "+tmp+"/"+asset+" -C "+tmp+" && install -m 0755 "+tmp+"/"+spec.Binary+" "+dest).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(ctx, "bash", "-c", "tar -xzf "+tmp+"/"+asset+" -C "+tmp+" && install -m 0755 "+tmp+"/"+spec.Binary+" "+dest).CombinedOutput(); err != nil { // #nosec G204 -- tmp is MkdirTemp-owned and asset/dest derive from manifest constants
 		uc.logger.Warn("ntfy extract/install failed: %s", strings.TrimSpace(string(out)))
 		uc.note(res, spec.ID+": extract failed; install manually")
 		return
@@ -318,11 +324,11 @@ func (uc *ProvisionDesktopServicesUseCase) installGithubBinary(ctx context.Conte
 	res.Applied = append(res.Applied, spec.Binary+" "+spec.Version+" installed (checksum-verified)")
 }
 
-func (uc *ProvisionDesktopServicesUseCase) ensureHeavyRuntime(ctx context.Context, opts DesktopServicesOptions, res *DesktopServicesResult, spec entity.ServiceSpec) {
+func (uc *ProvisionDesktopServicesUseCase) ensureHeavyRuntime(res *DesktopServicesResult, spec entity.ServiceSpec) {
 	uc.note(res, spec.ID+": heavy runtime ("+spec.Install+" "+spec.Version+") — run the kit's documented setup once, then re-run services (units are written regardless when the entrypoint resolves)")
 }
 
-func (uc *ProvisionDesktopServicesUseCase) writeUnit(ctx context.Context, opts DesktopServicesOptions, res *DesktopServicesResult, spec entity.ServiceSpec) {
+func (uc *ProvisionDesktopServicesUseCase) writeUnit(ctx context.Context, res *DesktopServicesResult, spec entity.ServiceSpec) {
 	execStart, env, ok := uc.resolveExecStart(ctx, spec)
 	if !ok {
 		uc.note(res, spec.ID+": entrypoint not resolvable yet (install the runtime first); unit skipped, no broken unit left behind")
@@ -340,8 +346,14 @@ func (uc *ProvisionDesktopServicesUseCase) writeUnit(ctx context.Context, opts D
 		res.Skipped = append(res.Skipped, spec.Unit+" write failed (no sudo?)")
 		return
 	}
-	_ = executil.RunPrivileged(ctx, "systemctl", "daemon-reload")
-	_ = executil.RunPrivileged(ctx, "systemctl", "enable", "--now", spec.Unit)
+	if err := executil.RunPrivileged(ctx, "systemctl", "daemon-reload"); err != nil {
+		uc.note(res, spec.Unit+" daemon-reload failed")
+		return
+	}
+	if err := executil.RunPrivileged(ctx, "systemctl", "enable", "--now", spec.Unit); err != nil {
+		uc.note(res, spec.Unit+" enable failed")
+		return
+	}
 	res.Applied = append(res.Applied, spec.Unit+" installed and enabled")
 }
 
@@ -411,7 +423,7 @@ func (uc *ProvisionDesktopServicesUseCase) resolveExecStart(ctx context.Context,
 	}
 }
 
-func (uc *ProvisionDesktopServicesUseCase) allowPort(ctx context.Context, opts DesktopServicesOptions, res *DesktopServicesResult, spec entity.ServiceSpec) {
+func (uc *ProvisionDesktopServicesUseCase) allowPort(ctx context.Context, spec entity.ServiceSpec) {
 	if spec.Port <= 0 {
 		return
 	}

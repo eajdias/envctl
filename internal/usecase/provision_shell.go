@@ -167,8 +167,8 @@ func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...stri
 			{Path: "~/projetos/git-publico", Description: "Directory for public open-source git projects"},
 		}
 		if runtime.GOOS == "windows" {
-			dirs[4].Path = "C:/projetos/git-privado"
-			dirs[5].Path = "C:/projetos/git-publico"
+			dirs[3].Path = "C:/projetos/git-privado"
+			dirs[4].Path = "C:/projetos/git-publico"
 		}
 	}
 

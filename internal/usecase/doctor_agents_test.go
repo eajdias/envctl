@@ -12,6 +12,7 @@ import (
 func collectAGENTSRulesDiags(t *testing.T, home string) []entity.Diagnostic {
 	t.Helper()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	uc := &DoctorAuditUseCase{
 		fsManager: filesystem.NewFileSystemManager(),
 		logger:    &mockLogger{},

@@ -59,7 +59,7 @@ func (uc *ProvisionDesktopAppsUseCase) Provision(ctx context.Context, opts Deskt
 	res := &DesktopAppsResult{}
 	if opts.Browser {
 		uc.provisionBravePolicies(ctx, opts, res)
-		uc.provisionBraveDefault(ctx, opts, res)
+		uc.provisionBraveDefault(opts, res)
 	}
 	if opts.Media {
 		uc.provisionMimeDefaults(ctx, opts, res)
@@ -111,7 +111,7 @@ func hasDisplay() bool {
 	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "" || os.Getenv("XDG_CURRENT_DESKTOP") != ""
 }
 
-func (uc *ProvisionDesktopAppsUseCase) provisionBraveDefault(ctx context.Context, opts DesktopAppsOptions, res *DesktopAppsResult) {
+func (uc *ProvisionDesktopAppsUseCase) provisionBraveDefault(opts DesktopAppsOptions, res *DesktopAppsResult) {
 	if opts.DryRun {
 		res.Applied = append(res.Applied, "would set Brave Origin as default browser")
 		return
@@ -163,7 +163,7 @@ func (uc *ProvisionDesktopAppsUseCase) provisionMimeDefaults(ctx context.Context
 	}
 	applied := 0
 	for _, pair := range mimeDefaults() {
-		if err := exec.Command("xdg-mime", "default", pair[1], pair[0]).Run(); err == nil {
+		if err := exec.Command("xdg-mime", "default", pair[1], pair[0]).Run(); err == nil { // #nosec G204 -- pair comes from the static mimeDefaults table, never user input
 			applied++
 		}
 	}

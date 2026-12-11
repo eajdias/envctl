@@ -65,31 +65,6 @@ func TestSubagentRoutingNamesEveryDispatchableAgent(t *testing.T) {
 // markdownSection returns the body of the `## <prefix>` section, stopping at the
 // next level-2 heading. Shared skills document one runtime per section, so the
 // contracts below assert vocabulary per runtime instead of per file.
-func markdownSection(t *testing.T, content, prefix string) string {
-	t.Helper()
-
-	var body []string
-	inSection := false
-	for _, line := range strings.Split(content, "\n") {
-		if strings.HasPrefix(line, "## ") {
-			if inSection {
-				break
-			}
-			if strings.HasPrefix(line, prefix) {
-				inSection = true
-				continue
-			}
-		}
-		if inSection {
-			body = append(body, line)
-		}
-	}
-	if !inSection {
-		t.Fatalf("no %q section found", prefix)
-	}
-	return strings.Join(body, "\n")
-}
-
 func requireTerms(t *testing.T, label, section string, terms ...string) {
 	t.Helper()
 	for _, term := range terms {

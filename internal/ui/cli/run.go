@@ -509,44 +509,56 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 		pterm.Warning.Println("Games/emulators/browser/media skip with INFO on notebook-baixa (no AVX2/Vulkan/DE).")
 	}
 	if cats.DryRun {
-		res, _ := appCtx.DesktopTuningUC.Provision(context.Background(), usecase.DesktopTuningOptions{
+		res, tuneErr := appCtx.DesktopTuningUC.Provision(context.Background(), usecase.DesktopTuningOptions{
 			Profile:        profile,
 			DryRun:         true,
 			TuningArriscad: cats.TuningArriscad,
 			Umbrella:       true,
 		})
+		if tuneErr != nil {
+			pterm.Error.Printf("Desktop tuning dry-run failed: %v\n", tuneErr)
+		}
 		if res != nil {
 			for _, applied := range res.Applied {
 				pterm.Info.Printf("  • %s\n", applied)
 			}
 		}
-		rede, _ := appCtx.DesktopRedeUC.Provision(context.Background(), usecase.DesktopRedeOptions{
+		rede, redeErr := appCtx.DesktopRedeUC.Provision(context.Background(), usecase.DesktopRedeOptions{
 			Profile:  profile,
 			DryRun:   true,
 			Umbrella: true,
 		})
+		if redeErr != nil {
+			pterm.Error.Printf("Desktop network dry-run failed: %v\n", redeErr)
+		}
 		if rede != nil {
 			for _, applied := range rede.Applied {
 				pterm.Info.Printf("  • %s\n", applied)
 			}
 		}
-		apps, _ := appCtx.DesktopAppsUC.Provision(context.Background(), usecase.DesktopAppsOptions{
+		apps, appsErr := appCtx.DesktopAppsUC.Provision(context.Background(), usecase.DesktopAppsOptions{
 			Profile: profile,
 			Browser: cats.Browser,
 			Media:   cats.Media,
 			Dev:     cats.Dev,
 			DryRun:  true,
 		})
+		if appsErr != nil {
+			pterm.Error.Printf("Desktop apps dry-run failed: %v\n", appsErr)
+		}
 		if apps != nil {
 			for _, applied := range apps.Applied {
 				pterm.Info.Printf("  • %s\n", applied)
 			}
 		}
 		if cats.Servicos {
-			svcs, _ := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
+			svcs, svcsErr := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
 				Profile: profile,
 				DryRun:  true,
 			})
+			if svcsErr != nil {
+				pterm.Error.Printf("Desktop services dry-run failed: %v\n", svcsErr)
+			}
 			if svcs != nil {
 				for _, applied := range svcs.Applied {
 					pterm.Info.Printf("  • %s\n", applied)
@@ -560,7 +572,7 @@ func runDesktopPlan(profile entity.DesktopProfile, cats entity.DesktopCategories
 		runDesktopTuning(profile, cats)
 	}
 	if cats.Rede {
-		runDesktopRede(profile, cats)
+		runDesktopRede(profile)
 	}
 	if cats.Browser || cats.Media || cats.Dev {
 		runDesktopApps(profile, cats)
@@ -651,7 +663,7 @@ func runDesktopServices(profile entity.DesktopProfile, cats entity.DesktopCatego
 	}
 }
 
-func runDesktopRede(profile entity.DesktopProfile, cats entity.DesktopCategories) {
+func runDesktopRede(profile entity.DesktopProfile) {
 	ctx := context.Background()
 	if err := executil.SudoPreflight(); err != nil {
 		pterm.Warning.Printf("Privileged network steps skipped: %v\n", err)
