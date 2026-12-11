@@ -383,32 +383,13 @@ func (uc *DoctorAuditUseCase) auditWorktreeSupport(ctx context.Context, addDiag 
 	}
 }
 
-// 10.5 Audit the local verification tool and the absence of legacy global
-// wiring. Since v2 envctl installs no git hooks and no agent hooks at all: a
-// global core.hooksPath overrides the .git/hooks of every repository on the
-// machine (their pre-commit/commit-msg were silently disabled), which is
-// interference this tool must never cause. The verifier itself is a tool, run
-// explicitly per project.
-func (uc *DoctorAuditUseCase) auditVerifyWiring(addDiag func(entity.Diagnostic)) {
-	verifierPath, verifierErr := uc.fsManager.ExpandUserPath("~/.local/bin/envctl-verify")
-	if verifierErr != nil {
-		uc.logger.Warn("Could not resolve the verifier path: %v", verifierErr)
-	}
-	if executil.IsExecutableFile(verifierPath) {
-		addDiag(entity.OK(
-			"Verify",
-			"envctl-verify",
-			"local verifier deployed (run explicitly per project: envctl-verify --hook|--git-push)",
-		))
-	} else {
-		addDiag(entity.Warn(
-			"Verify",
-			"envctl-verify",
-			"local verifier not deployed — lint/test failures surface only in CI",
-			"run 'envctl run shell' to deploy ~/.local/bin/envctl-verify",
-		))
-	}
-
+// 10.5 Audit the absence of legacy global wiring. Since v2 envctl installs no
+// git hooks and no agent hooks at all: a global core.hooksPath overrides the
+// .git/hooks of every repository on the machine (their pre-commit/commit-msg
+// were silently disabled), which is interference this tool must never cause.
+// There is no universal local verifier to deploy (ADR 0010): verification is
+// the project's own commands locally plus CI as the authoritative gate.
+func (uc *DoctorAuditUseCase) auditLegacyGlobalWiring(addDiag func(entity.Diagnostic)) {
 	// Legacy global hook wiring must survive nowhere. _envctl-delegate is the
 	// unique marker of a provisioned hooks directory; any leftover means the
 	// machine still overrides other repositories' own hooks.

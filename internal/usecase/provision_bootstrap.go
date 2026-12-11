@@ -548,9 +548,8 @@ cd "$BUILD/paru-bin" && makepkg -si --noconfirm >/dev/null 2>&1`)
 		}
 	}
 
-	// 12. golangci-lint - the Go lint gate used by CI and by envctl-verify.
-	// Without it here, the verifier's lint check silently skips on a fresh
-	// machine and lint findings only surface in the pipeline.
+	// 12. golangci-lint - the CI lint gate. Without it here, lint findings
+	// only surface in the pipeline on a fresh machine.
 	uc.step(ctx, result, "golangci-lint", "golangci-lint (CI lint gate)",
 		`set -e
 curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b "$HOME/.local/bin" >/dev/null

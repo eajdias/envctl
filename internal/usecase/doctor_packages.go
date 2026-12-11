@@ -215,7 +215,7 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 			{"uv", "uv Python package manager"},
 			{"ruff", "ruff linter (via uv)"},
 			{"fd", "fd (fdfind symlink)"},
-			{"golangci-lint", "golangci-lint (CI lint gate, used by envctl-verify)"},
+			{"golangci-lint", "golangci-lint (CI lint gate)"},
 			{"go", "Go programming language SDK"},
 			{"fzf", "fzf (built-in directory walker)"},
 		}

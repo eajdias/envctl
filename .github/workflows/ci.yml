@@ -92,5 +92,5 @@ jobs:
         run: go test -v -coverprofile coverage.out ./...
       # NOTE: no `go mod download` warm-up and no extra `go build` step — vet
       # and test already compile every package, and the release proves the
-      # multi-OS link. This job mirrors `configs/bin/envctl-verify --git-push`
-      # (check_soft "blocking" entries); keep the two in sync.
+      # multi-OS link. This job is the authoritative gate; locally, mirror it
+      # with the direct commands in docs/verification.md.

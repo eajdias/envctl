@@ -194,7 +194,7 @@ packages:
     check_command: hadolint --version
 
   - id: GolangCI.golangci-lint
-    name: golangci-lint (used by the CI gate and by envctl-verify)
+    name: golangci-lint (CI lint gate)
     type: winget
     os: windows
     category: cli-tools

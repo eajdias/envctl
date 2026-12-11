@@ -51,7 +51,7 @@ Auditoria por subsistema:
 | Skills | portáveis (texto) | aplicar integralmente |
 | Tweaks / gaming | Windows/Arch-only | fora |
 | Docker | sem daemon no Termux | fora |
-| Verificação (`envctl-verify`) | depende das toolchains | roda o subconjunto presente |
+| Verificação | comandos do projeto, depende das toolchains | roda o subconjunto presente |
 
 **Entregável:** uma coluna Termux em `docs/os-and-agent-matrix.md` + uma tabela do que
 **não** migra e por quê (nada de silêncio: skip explícito).
@@ -116,7 +116,7 @@ GitHub (org/repo), npm, PyPI, crates.io, AUR e winget.
 
 O rename é mecânico mas atravessa: módulo Go (`github.com/eajdias/envctl`), diretório
 `cmd/envctl`, `bootstrap.ps1`/`bootstrap.sh` (URLs), nome dos artefatos de release, binários
-instalados (`~/.local/bin/envctl`, `envctl-verify`), o diretório de estado `~/.envctl/`
+instalados (`~/.local/bin/envctl`), o diretório de estado `~/.envctl/`
 (logs de `~/.envctl/`), toda a documentação e **os prompts/skills dos agentes que chamam o
 envctl**.
 

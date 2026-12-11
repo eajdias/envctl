@@ -130,13 +130,6 @@ config_files:
         destination: "~/.local/bin/pw"
         executable: "true"
 
-  - id: envctl_verify
-    description: "Repository quality gate tool — invoked explicitly per project (envctl-verify --static/--git-push/--dry-run); installs no hooks and gates nothing automatically"
-    source: "configs/bin/envctl-verify"
-    destination: "~/.local/bin/envctl-verify"
-    strict_acl: false
-    executable: true
-
   - id: desktop_health_check
     description: "Desktop health baseline (port of ambiente-desktop-cachyos 12-manutencao/health-check.sh, read-only; run after validation reboots)"
     source: "configs/bin/desktop-health-check"

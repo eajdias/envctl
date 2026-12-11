@@ -38,7 +38,7 @@ camada). Todos os números vêm dos manifestos e do código — se divergirem, u
 | Temp padrão (ENVCTL_TEMP) | `C:\temp` | `/temp` | `/temp` |
 | Atualização de toolchain (`envctl update`) | `mise` (runtimes + ferramentas via backend npm) · `uv tool` (Python) — **aplica sem perguntar**, `--dry-run` faz o preview | `uv tool` (Python) · `mise` | idem desktop |
 | — | **Gerenciadores de SO nunca automatizados**: atualizar subconjunto via `pacman -S` é *partial upgrade*, que o Arch proíbe; `apt`/`winget` seguem o update do SO |
-| Quality gates (`envctl-verify`, invocação explícita) | ✓ (advisory lint + blocking tests) | ✓ (advisory lint + blocking tests) | ✓ (advisory lint + blocking tests) |
+| Verificação (comandos do projeto + CI, sem verificador universal) | ✓ | ✓ | ✓ |
 
 **Escopo por subsistema:** `run winget`/`run tweaks`/`run debloat` são Windows-only; `run apt` é
 Debian/Ubuntu; `run pacman`/`run paru`/`run gaming` são Arch; `run bootstrap` é Linux
@@ -157,7 +157,7 @@ Levantamento do que o `envctl` provisiona hoje contra as stacks de uso real.
 | PowerShell / CMD | PowerShell 7 (winget) · **PSScriptAnalyzer + Pester** (módulos, `type: PSModule` no `windows.yaml`) | — |
 | Bash | bash, `shellcheck`, **`shfmt`** | — |
 | Fish | `fish` (pacman) | — (`fish_indent` vem com o fish) |
-| Python | `uv`, **`ruff`** (lint+format), **`pyright`** (type checker), **`pytest`**, pip (fallback) | type checker estrito de CI é por projeto: `envctl-verify` roda `mypy` só onde o projeto tem config `[mypy]` e o binário (venv/`uv`/PATH) |
+| Python | `uv`, **`ruff`** (lint+format), **`pyright`** (type checker), **`pytest`**, pip (fallback) | type checker estrito de CI é por projeto: rode `mypy` só onde o projeto tem config `[mypy]` e o binário (venv/`uv`/PATH); o CI confirma |
 | Go | `go`, `gofmt`/`go vet`, `golangci-lint` | — |
 | TS/JS (Nest/Next) | `node`, `pnpm`, `typescript` (**`tsc`**), `prettier` | — (eslint global não é provisionado de propósito: plugins resolvem do `node_modules` do projeto) |
 | CSS/HTML | `stylelint` | — |
@@ -234,7 +234,7 @@ Levantamento do que o `envctl` provisiona hoje contra as stacks de uso real.
 4. Declare o `check_command` no manifesto para o `doctor` auditar a presença naquela plataforma.
 
 **Sempre**: `gofmt`/`go build`/`go vet`/`go test` + `golangci-lint run --new-from-rev=origin/main`
-antes do push. O `envctl-verify` cobre os sete automaticamente: findings de lint/formatação são advisories, enquanto builds, vets, testes e comandos explícitos são bloqueantes.
+antes do push. O CI é o gate autoritativo com os mesmos checks; localmente rode os comandos da stack diretamente — lint nos arquivos tocados, type checks/testes no repo inteiro (ver [verification.md](verification.md)).
 
 
 ## Performance profile: `ubuntu-server`

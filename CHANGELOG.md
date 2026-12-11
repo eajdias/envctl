@@ -13,6 +13,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Removed
+
+- **envctl-verify removido:** o verificador local universal
+  (`configs/bin/envctl-verify`, entrada de deploy no `shell.yaml`,
+  check de presença no doctor e `verify_script_test.go`) saiu do
+  projeto por simplificação — duplicava o CI e seu verde local não é
+  autoritativo (ferramenta ausente = skip). A verificação passa a ser
+  os comandos do próprio projeto localmente (o subagente `verifier`
+  roda build/vet/test/lint direto) com o CI como gate autoritativo;
+  um `.envctl/verify.sh` de projeto é executado diretamente, sem
+  runner universal. Ver ADR 0010 e `docs/verification.md`.
+
 ### Added
 
 - **desktop/notebook:** `envctl run desktop --profile X --with-*` replica os
