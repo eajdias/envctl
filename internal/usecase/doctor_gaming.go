@@ -422,6 +422,22 @@ func (uc *DoctorAuditUseCase) auditGamingTuning(ctx context.Context, addDiag fun
 			))
 		}
 	}
+	if vainfo, err := exec.LookPath("vainfo"); err == nil {
+		if out, err := exec.CommandContext(ctx, vainfo).Output(); err != nil || !strings.Contains(string(out), "radeonsi") {
+			addDiag(entity.Warn(
+				"Gaming",
+				"VA-API driver",
+				"radeonsi VA-API not reported by vainfo (Polaris hardware video decode unavailable)",
+				"check 'vainfo' (see docs/guides/cachyos-gaming.md)",
+			))
+		} else {
+			addDiag(entity.OK(
+				"Gaming",
+				"VA-API driver",
+				"VA-API active (radeonsi)",
+			))
+		}
+	}
 	if gamingConf, err := uc.fsManager.ExpandUserPath(gamingConfPath); err == nil && gamingConf != "" {
 		data, readErr := uc.fsManager.ReadFile(gamingConf)
 		if readErr != nil {

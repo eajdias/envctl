@@ -107,4 +107,4 @@ x86-64-v2 + Polaris). As limitações deste hardware são o teto honesto do stac
     Cemu, Snes9x, RMG) — ausência significa que o dono não fez o ajuste, não é drift;
   - `[multilib]` ativo.
 - `envctl doctor`, seção Performance: `.pacnew` pendentes em `/etc` (INFO, via `pacdiff`), swap/zram, governor, scheduler de I/O, journald, `fstrim.timer` e os 5 daemons.
-- Manual (o que nenhum check cobre por depender de arquivo privilegiado ou de gameplay): `systemctl is-active` dos 4 serviços, launch options do Steam, `vulkaninfo | grep RADV`, 1 jogo Steam + 1 emu com MangoHud (AVG + 1% low). Tetos: GPU 85°C, CPU 80°C.
+- Manual (o que nenhum check cobre por depender de arquivo privilegiado ou de gameplay): `systemctl is-active` dos 4 serviços, launch options do Steam, `vulkaninfo | grep RADV`, `vainfo | grep radeonsi`, 1 jogo Steam + 1 emu com MangoHud (AVG + 1% low). Tetos: GPU 85°C, CPU 80°C.

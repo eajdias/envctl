@@ -24,6 +24,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   ausente é reportado uma só vez (ERROR do audit `ConfigFile`); o
   audit de regras do OpenCode só confirma o caminho de carregamento
   quando o arquivo está presente.
+- **Doctor audita VA-API:** `libva-utils` entra no `gaming.yaml` e o
+  doctor verifica `vainfo` reportando `radeonsi` (espelha o check
+  RADV/`vulkaninfo` existente) — a verificação que a wiki do Arch
+  prescreve para hardware video decode em Polaris.
 
 ### Removed
 
