@@ -76,8 +76,8 @@ func sweepMigratedBin(logger repository.Logger, pkgType entity.PackageType, id, 
 	}
 	bins := []string{bin}
 	if short := npmShortName(id); short != "" && short != bin {
-		// Volta links alias shims under the package name too
-		// ("command-code" beside "cmdc"); the shim-exists guard inside
+		// Scoped packages also link alias shims under the short name
+		// ("cli" beside "@playwright/cli"); the shim-exists guard inside
 		// keeps this safe — a missing shim skips, never deletes.
 		bins = append(bins, short)
 	}

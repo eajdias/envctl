@@ -36,6 +36,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   Python via pacman (padrão passa a ser `uv --with`/venv) e MCPs
   descontinuados; `tmux`/`mosh` ficam. Catálogo volta a 10 skills
   (saem `envctl`, `git-workflow`, `syncthing-ops`, `termux-phone`).
+- **cleanup:** CommandCode removido por completo (CLI `envctl commandcode`,
+  configs `configs/commandcode/`, auditoria/agentes, deploy de skills,
+  modo `permissions_union`, overlay de shims MCP e o override
+  `.commandcode/verify.sh` do gate — renomeado p/ `.envctl/verify.sh`);
+  no Arch o mise é ignorado (pacman dono de Node/Go/pnpm, Python via uv
+  `latest`); skills de supervisão/watchdog/routing só-OpenCode.
 - **self-update:** `envctl self-update` (opt-in, sem sudo) — resolve a última
   release via API, baixa o asset loose + `SHA256SUMS.txt`, verifica o hash e
   instala por cima do binário com `.bak.YYYYMMDD-HHMMSS` ao lado (rename antes

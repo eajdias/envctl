@@ -605,8 +605,8 @@ fi
 
 # A repository-local verifier wins: a project can define exactly what its
 # definition of done is without touching this script.
-if [ -x .commandcode/verify.sh ]; then
-	check "blocking" ".commandcode/verify.sh" ./.commandcode/verify.sh
+if [ -x .envctl/verify.sh ]; then
+	check "blocking" ".envctl/verify.sh" ./.envctl/verify.sh
 else
 	[ -f go.mod ] && check_go
 	[ -f package.json ] && check_node

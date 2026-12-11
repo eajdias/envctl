@@ -74,12 +74,12 @@ correção do que falhar (inclusive nos templates de `~/.ssh/config`).
 
 ## 4. Provedor local controlando provedor remoto via SSH
 
-**Objetivo:** o agente na estação (opencode/commandcode) despachar trabalho para os agentes
+**Objetivo:** o agente na estação (opencode) despachar trabalho para os agentes
 das outras máquinas por SSH, com evidência.
 
 - Baseline: já existem o skill de dispatch remoto e o inventário SSH
   (`~/.ssh-manager`, `ssh_servers.md`). Comece por eles.
-- Verificar no destino: PATH/toolchain **não-interativo** (`command -v cmdc/opencode`, shims do
+- Verificar no destino: PATH/toolchain **não-interativo** (`command -v opencode`, shims do
   mise), configs do agente presentes após o provisionamento (skills), execução longa
   (`nohup`/`tmux`/`systemd-run`), retorno de artefatos (`scp`/`rsync`) e os modos de falha
   (prompt de host key travando o agente, multiplexação, retry).

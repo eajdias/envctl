@@ -19,9 +19,9 @@ import (
 )
 
 // ProvisionBootstrapUseCase installs the Linux toolchain required to replicate
-// the global OpenCode and CommandCode environments on Ubuntu servers: mise +
-// Node, the OpenCode CLI, the CommandCode CLI, and the user-local CLI tools
-// (gh, delta, yq, uv, ruff, stylelint, golangci-lint, fd).
+// the global OpenCode environment on Ubuntu servers: mise + Node (non-Arch
+// only; on Arch pacman owns Node/Go/pnpm and Python centralizes on uv)
+// (gh, delta, yq, uv, ruff, golangci-lint, fd).
 // It is a no-op on Windows, where winget packages + mise cover the toolchain.
 type ProvisionBootstrapUseCase struct {
 	fsManager    *filesystem.FileSystemManager
@@ -329,9 +329,14 @@ func (uc *ProvisionBootstrapUseCase) Execute(ctx context.Context) (*BootstrapRes
 	// the binaries installed below.
 	uc.ensureProcessToolchainPath()
 
+	// Arch ownership (30/11/2026): pacman owns Node/Go/pnpm; mise steps skip.
+	isArch := entity.DetectedPlatform().Family == entity.DistroArch
+
 	// 1. mise (mandatory) - official installer.
-	uc.step(ctx, result, "mise", "mise dev-tool manager",
-		"curl -fsSL https://mise.run | sh")
+	if !isArch {
+		uc.step(ctx, result, "mise", "mise dev-tool manager",
+			"curl -fsSL https://mise.run | sh")
+	}
 
 	// 2. Node.js LTS + pnpm via mise (mirrors the Windows pin from packages.yaml). Idempotent.
 	nodeSpec := "node@24.19.0"
@@ -343,7 +348,7 @@ func (uc *ProvisionBootstrapUseCase) Execute(ctx context.Context) (*BootstrapRes
 			}
 		}
 	}
-	if uc.hasTool(ctx, "mise") {
+	if !isArch && uc.hasTool(ctx, "mise") {
 		uc.logger.Info("LinuxBootstrap: ensuring Node.js %s + pnpm via mise", nodeSpec)
 		out, err := uc.runShell(ctx, "mise use -g "+nodeSpec+" pnpm")
 		if err != nil {
@@ -366,56 +371,15 @@ func (uc *ProvisionBootstrapUseCase) Execute(ctx context.Context) (*BootstrapRes
 	// 2b. Expose mise shims on interactive shells. The shims directory only
 	// exists after the first `mise install`, so persist the literal
 	// $HOME/.local/share/mise/shims form unconditionally once mise is present.
-	if uc.hasTool(ctx, "mise") {
+	if !isArch && uc.hasTool(ctx, "mise") {
 		uc.logger.Info("LinuxBootstrap: ensuring mise shims are exported on interactive shells")
 		uc.pathStep(ctx, result, "mise shims integration", "$HOME/.local/share/mise/shims")
-	}
-
-	// 2c. Bun runtime - fast JS/TS runtime. Browser automation CLIs
-	// (playwright-cli) and MCP servers (chrome-devtools) launch through
-	// `bunx <pkg>@<version>`, so bun must be resolvable on PATH.
-	uc.step(ctx, result, "bun", "Bun JS/TS runtime",
-		`set -e
-export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
-mkdir -p "$HOME/.local/bin"
-npm install -g --no-audit --no-fund --prefix "$HOME/.local" bun
-ln -sf "$HOME/.local/bin/bun" "$HOME/.local/bin/bunx"`)
-
-	// 2d. Playwright CLI browsers - headless browser builds used by
-	// `playwright-cli` (the deterministic/token-efficient automation path;
-	// interactive work goes through chrome-devtools MCP). Installed via the
-	// CLI's own installer so versions never drift.
-	if uc.hasTool(ctx, "bun") {
-		uc.logger.Info("LinuxBootstrap: ensuring Playwright CLI browsers")
-		out, err := uc.runShell(ctx, `export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
-bunx @playwright/cli@latest install-browser chromium`)
-		if err != nil {
-			uc.logger.Error("LinuxBootstrap: playwright install-browser failed: %s (%s)", out, err)
-			result.Diagnostics = append(result.Diagnostics, entity.Warn(
-				"LinuxBootstrap",
-				"Playwright CLI browsers",
-				fmt.Sprintf("install-browser chromium failed: %v (%s)", err, out),
-				"Run 'bunx @playwright/cli@latest install-browser chromium' manually",
-			))
-		} else {
-			result.Diagnostics = append(result.Diagnostics, entity.OK(
-				"LinuxBootstrap",
-				"Playwright CLI browsers",
-				"Playwright browsers provisioned via CLI installer (~/.cache/ms-playwright)",
-			))
-		}
 	}
 
 	// 3. OpenCode CLI - official V2 installer into ~/.opencode/bin. The
 	// bootstrap path also converges a user-local V1 install; a pacman-owned
 	// binary is reported instead of being shadowed.
 	uc.ensureOpenCodeV2(ctx, result)
-
-	// 3.5. CommandCode CLI - npm global (user prefix).
-	uc.step(ctx, result, "cmdc", "CommandCode CLI",
-		`set -e
-export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
-npm install -g --no-audit --no-fund --prefix "$HOME/.local" command-code`)
 
 	// 4. GitHub CLI (gh) - official release tarball into ~/.local/bin.
 	uc.step(ctx, result, "gh", "GitHub CLI",
@@ -451,6 +415,29 @@ chmod +x "$HOME/.local/bin/yq"`)
 	uc.step(ctx, result, "uv", "uv Python package manager",
 		`set -e
 curl -LsSf https://astral.sh/uv/install.sh | sh`)
+
+	// 7b. Python latest via uv (centralization decision 30/11/2026): uv owns
+	// interpreters for projects/venvs; the system python stays the OS base.
+	// Soft step: offline or uv missing reports WARN with the manual command.
+	if uc.hasTool(ctx, "uv") {
+		uc.logger.Info("LinuxBootstrap: ensuring latest Python via uv")
+		out, err := uc.runShell(ctx, `"$HOME/.local/bin/uv" python install latest`)
+		if err != nil {
+			uc.logger.Error("LinuxBootstrap: uv python install latest failed: %s (%s)", out, err)
+			result.Diagnostics = append(result.Diagnostics, entity.Warn(
+				"LinuxBootstrap",
+				"uv Python (latest interpreter)",
+				fmt.Sprintf("uv python install latest failed: %v (%s)", err, out),
+				"Run 'uv python install latest' manually",
+			))
+		} else {
+			result.Diagnostics = append(result.Diagnostics, entity.OK(
+				"LinuxBootstrap",
+				"uv Python (latest interpreter)",
+				"Latest Python available via uv (venvs/tools centralize here)",
+			))
+		}
+	}
 
 	// 8. ruff - installed via uv (user-local tool).
 	if uc.hasTool(ctx, "uv") && !uc.hasTool(ctx, "ruff") {
@@ -547,13 +534,6 @@ cd "$BUILD/paru-bin" && makepkg -si --noconfirm >/dev/null 2>&1`)
 		}
 	}
 
-	// 11. Stylelint - CSS/SCSS linter (mirrors the npm global; installed with
-	// the same prefix pattern as bun above so no sudo is ever needed).
-	uc.step(ctx, result, "stylelint", "Stylelint CSS/SCSS linter",
-		`set -e
-export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
-npm install -g --no-audit --no-fund --prefix "$HOME/.local" stylelint`)
-
 	// 12. golangci-lint - the Go lint gate used by CI and by envctl-verify.
 	// Without it here, the verifier's lint check silently skips on a fresh
 	// machine and lint findings only surface in the pipeline.
@@ -565,24 +545,16 @@ curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install
 	// 13. Go SDK - user-local via mise (no sudo, no /usr/local writes). A
 	// machine migrated from the old tarball install converges here: the mise
 	//-managed `go` wins on PATH once the shims dir precedes /usr/local/go/bin.
-	uc.step(ctx, result, "go", "Go programming language SDK",
-		`set -e
+	if !isArch {
+		uc.step(ctx, result, "go", "Go programming language SDK",
+			`set -e
 mise use -g go@latest
 go version`)
+	}
 
 	// 14. Persist the Go bin dir in shell profiles so future login shells find
 	// `go install`-built tools. mise shims are covered by step 2b above.
 	uc.pathStep(ctx, result, "Persist Go PATH in shell profiles", "$HOME/go/bin")
-
-	// 15. hadolint - Dockerfile linter (no apt/pacman package upstream; same
-	// release-binary pattern as gh/delta/yq). envctl-verify lints changed
-	// Dockerfiles with it.
-	uc.step(ctx, result, "hadolint", "hadolint (Dockerfile linter)",
-		`set -e
-ARCH=$(uname -m); case "$ARCH" in x86_64|amd64) HAD_ARCH=x86_64;; aarch64|arm64) HAD_ARCH=arm64;; *) echo "Unsupported arch: $ARCH"; exit 1;; esac
-curl -fsSL "https://github.com/hadolint/hadolint/releases/latest/download/hadolint-linux-${HAD_ARCH}" -o "$HOME/.local/bin/hadolint"
-chmod +x "$HOME/.local/bin/hadolint"
-"$HOME/.local/bin/hadolint" --version`)
 
 	// 16. fzf - a distro build can predate the built-in directory walker
 	// (0.47), and without it fzf falls back to `find`: slow and blind to

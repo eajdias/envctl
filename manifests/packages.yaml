@@ -232,12 +232,14 @@ packages:
     type: mise
     category: mise
     check_command: node -v
+    os: windows,debian,ubuntu
 
   - id: npm:pnpm
     name: pnpm Fast Disk-Efficient Package Manager
     type: mise
     category: mise
     check_command: pnpm -v
+    os: windows,debian,ubuntu
 
   - id: "npm:@playwright/cli"
     name: Playwright CLI for coding agents (token-efficient browser automation)
@@ -250,12 +252,14 @@ packages:
     type: mise
     category: mise
     check_command: tsc --version
+    os: windows,debian,ubuntu
 
   - id: npm:prettier
     name: Prettier formatter for local format checks
     type: mise
     category: mise
     check_command: prettier --version
+    os: windows,debian,ubuntu
 
   - id: npm:@taplo/cli
     name: Taplo (TOML formatter/linter)
@@ -286,7 +290,7 @@ packages:
     category: desktop-apps
 
   - id: Anysphere.Cursor
-    name: Cursor IDE (standardized editor with CommandCode IDE integration)
+    name: Cursor IDE (standardized editor)
     type: winget
     os: windows
     category: desktop-apps
@@ -716,6 +720,37 @@ packages:
     os: arch,cachyos
     category: toolchain
     check_command: go version
+
+  # Arch runtime ownership (30/11/2026 decision): pacman owns Node/Go/pnpm on
+  # Arch (latest rolling); Python interpreters and tools centralize on uv.
+  # The mise entries above are scoped off Arch so both never shadow.
+  - id: nodejs
+    name: Node.js (pacman, Arch owner)
+    type: pacman
+    os: arch,cachyos
+    category: runtimes
+    check_command: node -v
+
+  - id: pnpm
+    name: pnpm (pacman, Arch owner; corepack-compatible)
+    type: pacman
+    os: arch,cachyos
+    category: runtimes
+    check_command: pnpm -v
+
+  - id: typescript
+    name: TypeScript compiler (pacman, Arch owner)
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: tsc --version
+
+  - id: prettier
+    name: Prettier formatter (pacman, Arch owner)
+    type: pacman
+    os: arch,cachyos
+    category: cli-tools
+    check_command: prettier --version
 
   - id: git-delta
     name: delta (syntax-highlighting pager for git diff)

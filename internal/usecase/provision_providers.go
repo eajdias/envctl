@@ -87,7 +87,7 @@ func runWithToolchain(ctx context.Context, name string, args ...string) (string,
 // affects which executable runs. A non-login shell (ssh, systemd, an agent) has
 // a minimal process PATH, so a tool the profile had just installed into
 // ~/.local/share/mise/shims was reported as "executable file not found in $PATH". That made
-// the Node runtime and the CommandCode CLI fail on a freshly provisioned VPS and
+// the Node runtime fails on a freshly provisioned VPS and
 // forced a second `run all` to converge.
 func runWithToolchainEnv(ctx context.Context, env []string, name string, args ...string) (string, error) {
 	// Fall back to the bare name so a genuinely absent tool still produces the
@@ -159,7 +159,6 @@ type providerCLI struct {
 
 func providerCLIs() []providerCLI {
 	return []providerCLI{
-		{name: "CommandCode CLI", binary: "cmdc", npmPkg: "command-code"},
 		{
 			name:      "OpenCode CLI",
 			binary:    "opencode",
@@ -183,6 +182,17 @@ func (uc *ProvisionProvidersUseCase) Execute(ctx context.Context) ([]entity.Diag
 		diags = append(diags, entity.Diagnostic{
 			Category: status, System: "Providers", Target: target, Details: details, FixHint: hint,
 		})
+	}
+
+	// Arch ownership (30/11/2026): pacman owns Node/Go/pnpm and Python
+	// centralizes on uv, so mise is never installed or consulted there.
+	// Only standalone providers (OpenCode) converge on this path.
+	if entity.DetectedPlatform().Family == entity.DistroArch {
+		add(entity.DiagInfo, "Mise", "Skipped on Arch (pacman owns Node/Go; Python via uv)", "")
+		for _, tool := range providerCLIs() {
+			uc.ensureProviderCLI(ctx, tool, add)
+		}
+		return diags, nil
 	}
 
 	miseReady := uc.ensureMise(ctx, add)

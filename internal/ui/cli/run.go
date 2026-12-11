@@ -38,12 +38,12 @@ var runTargets = []runTarget{
 	{"gaming", "Provision opt-in gaming stack (Steam, emulators, MangoHud) on Arch/CachyOS", func() { runGamingProvisioning() }},
 	{"extras", "Provision opt-in optional apps (owner preferences; never part of a default run)", func() { runExtrasProvisioning() }},
 	{"debloat", "Apply opt-in Windows 11 debloat (telemetry/privacy registry, gaming visuals, Appx removal, services, startup entries)", func() { runDebloatProvisioning() }},
-	{"providers", "Phase 0 preflight: ensure mise, Node and the OpenCode/CommandCode CLIs are present and current", func() { runProvidersProvisioning() }},
-	{"bootstrap", "Provision the Linux toolchain (mise, Node, OpenCode + CommandCode CLI, gh, delta, yq, uv, ruff, fd)", func() { runBootstrapProvisioning() }},
+	{"providers", "Phase 0 preflight: ensure the OpenCode CLI is present and current (mise skipped on Arch)", func() { runProvidersProvisioning() }},
+	{"bootstrap", "Provision the Linux toolchain (Node, OpenCode CLI, gh, delta, yq, uv, ruff, fd)", func() { runBootstrapProvisioning() }},
 	{"mise", "Provision mise-managed runtimes (Node.js)", func() { runPackagesProvisioning(entity.PackageTypeMise) }},
 	{"pip", "Provision global Python packages (pyyaml, requests, etc.)", func() { runPackagesProvisioning(entity.PackageTypePip) }},
 	{"shell", "Provision environment variables, restricted directories, and shell configs (.bashrc, etc.)", func() { runShellProvisioning() }},
-	{"skills", "Provision and deploy agent skills (OpenCode + CommandCode)", func() { runSkillsProvisioning() }},
+	{"skills", "Provision and deploy agent skills (OpenCode)", func() { runSkillsProvisioning() }},
 	{"tweaks", "Provision Windows 11 registry tweaks only (LongPaths, DevMode, Explorer, Themes)", func() { runWindowsProvisioning() }},
 	{"cleanup", "Clean agent storage accumulation (legacy configs, duplicate cache, oversized tool-output, stale scratch)", func() { runCleanup() }},
 }
@@ -337,7 +337,7 @@ func runWindowsProfile() {
 	}
 
 	steps := []profileStep{
-		{"Phase 0: Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)", func() error {
+		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
 		}},
@@ -357,7 +357,7 @@ func runWindowsProfile() {
 			runShellProvisioning()
 			return nil
 		}},
-		{"Provisioning Agent Skills (OpenCode + CommandCode)", func() error {
+		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
 		}},
@@ -377,7 +377,7 @@ func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
 	requireSudoNOPASSWD()
 
 	steps := []profileStep{
-		{"Phase 0: Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)", func() error {
+		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
 		}},
@@ -403,7 +403,7 @@ func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
 			runShellProvisioning()
 			return nil
 		}},
-		{"Provisioning Agent Skills (OpenCode + CommandCode)", func() error {
+		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
 		}},
@@ -423,7 +423,7 @@ func runCachyOSProfile() {
 	requireSudoNOPASSWD()
 
 	steps := []profileStep{
-		{"Phase 0: Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)", func() error {
+		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
 		}},
@@ -449,7 +449,7 @@ func runCachyOSProfile() {
 			runShellProvisioning()
 			return nil
 		}},
-		{"Provisioning Agent Skills (OpenCode + CommandCode)", func() error {
+		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
 		}},
@@ -705,7 +705,7 @@ func runDesktopApps(profile entity.DesktopProfile, cats entity.DesktopCategories
 }
 
 func runProvidersProvisioning() {
-	spinner, _ := pterm.DefaultSpinner.Start("Ensuring providers (mise, Node, OpenCode & CommandCode CLIs)...")
+	spinner, _ := pterm.DefaultSpinner.Start("Ensuring providers (OpenCode CLI)...")
 	ctx := context.Background()
 
 	diags, err := appCtx.ProvisionProvidersUC.Execute(ctx)
@@ -886,13 +886,12 @@ func runSkillsForTarget(label, targetBaseDir string) (deployed int, quarantined 
 }
 
 func runSkillsProvisioning() {
-	pterm.Info.Println("Deploying agent skills to OpenCode & CommandCode...")
+	pterm.Info.Println("Deploying agent skills to OpenCode...")
 
 	deployedOC, prunedOC, expiredOC := runSkillsForTarget("OpenCode", "")
-	deployedCC, prunedCC, expiredCC := runSkillsForTarget("CommandCode", "~/.commandcode/skills")
 
-	pterm.Success.Printf("Deployed %d skills to OpenCode, %d to CommandCode (quarantined %d/%d stale, expired %d/%d)\n",
-		deployedOC, deployedCC, prunedOC, prunedCC, expiredOC, expiredCC)
+	pterm.Success.Printf("Deployed %d skills to OpenCode (quarantined %d stale, expired %d)\n",
+		deployedOC, prunedOC, expiredOC)
 }
 
 // runAgentProvisioning provisions a single agent end to end — its config files,
@@ -911,7 +910,7 @@ func runAgentProvisioning(category, label, skillsTarget string) {
 }
 
 func runCleanup() {
-	spinner, _ := pterm.DefaultSpinner.Start("Cleaning agent storage accumulation (OpenCode + CommandCode)...")
+	spinner, _ := pterm.DefaultSpinner.Start("Cleaning agent storage accumulation (OpenCode)...")
 	ctx := context.Background()
 
 	res, err := appCtx.CleanupOpenCodeUC.Execute(ctx)

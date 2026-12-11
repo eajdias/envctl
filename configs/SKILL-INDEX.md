@@ -1,5 +1,5 @@
 <!-- envctl:managed:start -->
-# Índice de Skills (OpenCode e CommandCode)
+# Índice de Skills (OpenCode)
 
 > Catálogo de **10 skills**. Regra de entrada: só entra o que o modelo
 > não faria sozinho (preferência sua, procedimento não-óbvio, armadilha paga).

@@ -155,34 +155,33 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 		}
 	}
 
-	// 1.5b. Audit the mise shims dir on PATH. Every `type: mise` binary
-	// (ssh-manager, prettier, LSP servers) resolves through a shim, so a
-	// machine with the shims dir off PATH spawns nothing even when
-	// `mise ls` reports installed — the exact shape of the ssh-manager
-	// outage (shims_on_path: no, `mcp-ssh-manager` not recognized).
-	if homeDir, err := uc.fsManager.ExpandUserPath("~"); err == nil && homeDir != "" {
-		if shimDir := executil.MiseShimDir(homeDir); shimDir != "" {
-			onPath := false
-			if runtime.GOOS == "windows" {
-				if pathVal, err := uc.envManager.GetEnvVar("User", "Path"); err == nil {
-					onPath = pathListsDir(pathVal, ';', shimDir, true)
+	// 1.5b. Audit the mise shims dir on PATH (skipped on Arch: pacman owns
+	// the runtimes there and mise shims are not part of the toolchain).
+	if entity.DetectedPlatform().Family != entity.DistroArch {
+		if homeDir, err := uc.fsManager.ExpandUserPath("~"); err == nil && homeDir != "" {
+			if shimDir := executil.MiseShimDir(homeDir); shimDir != "" {
+				onPath := false
+				if runtime.GOOS == "windows" {
+					if pathVal, err := uc.envManager.GetEnvVar("User", "Path"); err == nil {
+						onPath = pathListsDir(pathVal, ';', shimDir, true)
+					}
+				} else {
+					onPath = pathListsDir(os.Getenv("PATH"), ':', shimDir, false)
 				}
-			} else {
-				onPath = pathListsDir(os.Getenv("PATH"), ':', shimDir, false)
-			}
-			if onPath {
-				addDiag(entity.OK(
-					"Environment",
-					"PATH (mise shims)",
-					"mise shims dir is on PATH (mise-managed binaries resolve)",
-				))
-			} else {
-				addDiag(entity.Warn(
-					"Environment",
-					"PATH (mise shims)",
-					"mise shims dir is not on PATH — mise-managed binaries (ssh-manager, prettier, LSP servers) do not resolve by bare name",
-					"run 'envctl run shell' to prepend the mise shims dir to the user PATH",
-				))
+				if onPath {
+					addDiag(entity.OK(
+						"Environment",
+						"PATH (mise shims)",
+						"mise shims dir is on PATH (mise-managed binaries resolve)",
+					))
+				} else {
+					addDiag(entity.Warn(
+						"Environment",
+						"PATH (mise shims)",
+						"mise shims dir is not on PATH — mise-managed binaries (ssh-manager, prettier, LSP servers) do not resolve by bare name",
+						"run 'envctl run shell' to prepend the mise shims dir to the user PATH",
+					))
+				}
 			}
 		}
 	}
@@ -261,8 +260,7 @@ func (uc *DoctorAuditUseCase) auditConfigFiles(addDiag func(entity.Diagnostic), 
 				// comparison would always diverge.
 				details = "Present on disk (merged with user content)"
 			case cf.RuntimeManaged:
-				// The agent writes to this file while it runs (CommandCode
-				// appends approved commands to its permission list).
+				// The agent writes to this file while it runs.
 				// Provisioning realigns it to the template, so a byte
 				// comparison between runs would always report drift.
 				details = "Present on disk (runtime-managed by the agent; provisioning realigns it)"
@@ -274,13 +272,6 @@ func (uc *DoctorAuditUseCase) auditConfigFiles(addDiag func(entity.Diagnostic), 
 					// forever on Windows.
 					if cf.ID == "opencode_config" {
 						src = withWindowsShellOverlay(src)
-					}
-					// Same for the mise-shim overlay: the deployed MCP
-					// commands carry absolute shim paths. Without mirroring
-					// it here, every machine would report drift forever.
-					// Shared helper (never a second copy of the transform).
-					if cf.ID == "opencode_config" || cf.ID == "opencode_config_linux" || cf.ID == "commandcode_mcp" {
-						src = deployedMCPConfig(src, cf.ID)
 					}
 					if dst, err := uc.fsManager.ReadFile(cf.Destination); err == nil && string(dst) != string(src) {
 						// Three-way drift check (template vs live vs last deploy):

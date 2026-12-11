@@ -193,8 +193,6 @@ func (uc *DoctorAuditUseCase) Execute(ctx context.Context) (*AuditReport, error)
 	uc.auditConsoleCodePage(ctx, addDiag)
 	// 12. Audit OpenCode storage accumulation & standardized temp folder
 	uc.auditTempAndScratch(addDiag)
-	// 13. Audit CommandCode Agent Health
-	uc.auditCommandCodeHealth(addDiag)
 	// 14. Audit System Specs (Windows-only hardware inventory; informational,
 	// never a warning: absence is context). Other platforms are silent.
 	uc.auditSystemSpecs(ctx, addDiag)

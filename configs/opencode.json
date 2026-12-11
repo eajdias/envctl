@@ -750,60 +750,13 @@
   ],
   "mcp": {
     "servers": {
-      "context7": {
-        "type": "remote",
-        "url": "https://mcp.context7.com/mcp",
-        "disabled": false
-      },
-      "brave": {
+      "browse": {
         "type": "local",
         "command": [
-          "bunx",
-          "@brave/brave-search-mcp-server@2.1.4",
-          "--transport",
-          "stdio"
+          "browse",
+          "mcp"
         ],
-        "environment": {
-          "BRAVE_API_KEY": "{file:~/.config/opencode/secrets/brave.key}"
-        },
-        "disabled": true,
-        "timeout": {
-          "catalog": 30000,
-          "execution": 30000
-        }
-      },
-      "exa": {
-        "type": "remote",
-        "url": "https://mcp.exa.ai/mcp",
-        "headers": {
-          "x-api-key": "{file:~/.config/opencode/secrets/exa.key}"
-        },
-        "oauth": false,
-        "disabled": false
-      },
-      "ssh-manager": {
-        "type": "local",
-        "command": [
-          "mcp-ssh-manager"
-        ],
-        "disabled": true,
-        "timeout": {
-          "catalog": 30000,
-          "execution": 30000
-        }
-      },
-      "chrome-devtools": {
-        "type": "local",
-        "command": [
-          "bunx",
-          "chrome-devtools-mcp@1.8.0",
-          "--no-usage-statistics"
-        ],
-        "disabled": true,
-        "timeout": {
-          "catalog": 30000,
-          "execution": 30000
-        }
+        "enabled": true
       }
     }
   },

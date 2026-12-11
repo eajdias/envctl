@@ -38,7 +38,7 @@ A política de severidade é explícita:
 
 | Severidade | Checks | Efeito |
 | :--- | :--- | :--- |
-| **Bloqueante** | `.commandcode/verify.sh`, script `lint` declarado em `package.json`, `go build`, `go vet`, testes, `tsc`, `mypy` e Pester | Exit `2` quando falham |
+| **Bloqueante** | `.envctl/verify.sh`, script `lint` declarado em `package.json`, `go build`, `go vet`, testes, `tsc`, `mypy` e Pester | Exit `2` quando falham |
 | **Advisory** | Linters e formatadores inferidos: `gofmt`, `golangci-lint`, ESLint sem script explícito, Prettier, Ruff, SQLFluff, ShellCheck, shfmt, Hadolint e PSScriptAnalyzer | Diagnóstico e `ADVISORY` na trilha; não bloqueia |
 | **Skip** | Ferramenta ausente ou inutilizável no ambiente | Resumo nomeia o skip; não é falha nem advisory |
 
@@ -73,7 +73,7 @@ ele existe mas não consegue rodar naquele projeto (shim do mise sem dependênci
 `[skip]`.
 
 Para uma stack não coberta — ou para uma definição de "pronto" própria —, um
-`.commandcode/verify.sh` executável no projeto substitui a detecção acima e continua
+`.envctl/verify.sh` executável no projeto substitui a detecção acima e continua
 bloqueante.
 
 ---

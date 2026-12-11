@@ -38,8 +38,8 @@ Este documento estabelece as diretrizes fundamentais que guiam o desenvolvimento
 4. **Toolchains:**
    - mise: runtimes (Node.js etc.) e ferramentas via backend npm (`npm:<pkg>`).
    - Python: `uv` (ferramentas), `ruff`, `pyright` (type checker).
-5. **Ecossistema OpenCode & CommandCode com 12 skills:**
+5. **Ecossistema OpenCode com 10 skills:**
    - Implantação de `opencode.json`, `package.json` e `AGENTS.md`.
-   - Extração das 10 skills do OpenCode/CommandCode para `~/.config/opencode/skills` e `~/.commandcode/skills`.
+   - Extração das 10 skills do OpenCode para `~/.config/opencode/skills`.
 6. **Verificação, Diagnóstico e Relatório:**
    - Auditoria completa via `envctl doctor` com checagens diagnósticas de todo o ecossistema e opção de auto-remediação (`--fix`).

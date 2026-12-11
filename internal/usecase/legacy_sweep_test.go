@@ -27,7 +27,7 @@ func TestToolBinName(t *testing.T) {
 	cases := map[string]string{
 		"prettier --version":       "prettier",
 		"tsc --version":            "tsc",
-		"cmdc --version":           "cmdc",
+		"opencode --version":       "opencode",
 		"playwright-cli --version": "playwright-cli",
 		"":                         "",
 	}

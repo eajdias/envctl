@@ -60,7 +60,7 @@ isso **é** o achado — não um bloqueio para fingir certeza.
 ## 4. O que NÃO é motivo para perguntar
 
 - O que você descobre em segundos lendo o código (`git log`, `rg`, `docs/`).
-- Preferência que já está na memória ou no `AGENTS.md`.
+- Preferência que já está na memória do agente.
 - Escolha técnica reversível e sem custo: decida, registre a decisão e siga.
 
 ## Verificação

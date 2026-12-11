@@ -66,7 +66,7 @@ Orquestra o fluxo de negócio do provisionador sem acoplamento a implementaçõe
 - **`ProvisionPackagesUseCase`**: Itera pelos manifestos, filtra pelo OS/distro/versão corrente e orquestra a instalação em lote chamando os adaptadores específicos.
 - **`ProvisionPerformanceUseCase`**: Seleciona exatamente Ubuntu 24.04+ ou CachyOS, executa o perfil opt-in e impede que sysctl seja aplicado ao perfil errado.
 - **`ProvisionShellUseCase`**: Configura variáveis de ambiente globais, copia arquivos com backup atômico, instala dependências e executa hooks pós-instalação (ex: download do Chromium para Playwright).
-- **`ProvisionSkillsUseCase`**: Extrai as 14 skills do sistema embutido para o diretório local do OpenCode/CommandCode (`~/.config/opencode/skills/` e `~/.commandcode/skills/`).
+- **`ProvisionSkillsUseCase`**: Extrai as 10 skills do sistema embutido para o diretório local do OpenCode (`~/.config/opencode/skills/`).
 - **`ProvisionTweaksUseCase`** (`provision_tweaks.go`): Núcleo único Windows11/Debloat — aplica tweaks de registro, Developer Mode e fontes no Windows (ignorado de forma segura em Linux); o stack Debloat usa `CheckBatch` e é opt-in via `run debloat`.
 - **`DoctorAuditUseCase`**: Executa uma bateria de checagens diagnósticas cobrindo todo o ecossistema; a auditoria de performance Linux é somente leitura.
 - **`UpdateUseCase`**: Inventário e atualização das ferramentas gerenciadas (mise/uv), com `--list` (sem rede) e `--dry-run`.

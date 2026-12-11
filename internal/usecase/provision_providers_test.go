@@ -21,7 +21,7 @@ func TestFirstVersionToken(t *testing.T) {
 		{"1.55.1", "1.55.1"},
 		{"opencode v2.0.5", "2.0.5"},
 		{"mise 2026.9.9", "2026.9.9"},
-		{"CommandCode CLI v1.56.0 (linux)", "1.56.0"},
+		{"opencode v1.56.0 (linux)", "1.56.0"},
 		{"v0.0.55", "0.0.55"},
 		{"no numbers here", ""},
 		{"", ""},
@@ -91,7 +91,7 @@ func TestClassifyInstallSource(t *testing.T) {
 		home string
 		want string
 	}{
-		{filepath.Join(home, ".local", "share", "mise", "shims", "cmdc"), home, sourceMise},
+		{filepath.Join(home, ".local", "share", "mise", "shims", "opencode"), home, sourceMise},
 		{filepath.Join(home, ".local", "bin", "opencode"), home, sourceEnvctl},
 		{filepath.Join(home, ".opencode", "bin", "opencode"), home, sourceEnvctl},
 		{"/usr/bin/opencode", home, sourceSystem},
@@ -109,7 +109,7 @@ func TestClassifyInstallSource(t *testing.T) {
 // alone" branch.
 func TestSourceLabelIsDisplayOnly(t *testing.T) {
 	home := "/home/user"
-	miseShim := filepath.Join(home, ".local", "share", "mise", "shims", "cmdc")
+	miseShim := filepath.Join(home, ".local", "share", "mise", "shims", "opencode")
 	if got := classifyInstallSource(miseShim, home); got != sourceMise {
 		t.Fatalf("mise path classified as %q, want %q", got, sourceMise)
 	}
@@ -134,7 +134,7 @@ func TestClassifyInstallSourceMiseBeforeEnvctl(t *testing.T) {
 	if got := classifyInstallSource(miseShim, home); got != sourceMise {
 		t.Errorf("classifyInstallSource(%q) = %q, want %q (mise prefix must win over .local)", miseShim, got, sourceMise)
 	}
-	localBin := filepath.Join(home, ".local", "bin", "cmdc")
+	localBin := filepath.Join(home, ".local", "bin", "opencode")
 	if got := classifyInstallSource(localBin, home); got != sourceEnvctl {
 		t.Errorf("classifyInstallSource(%q) = %q, want %q", localBin, got, sourceEnvctl)
 	}

@@ -131,21 +131,6 @@ func TestOSValuesExpandToTheFormerPerOSEntries(t *testing.T) {
 			Destination: "~/.config/opencode/AGENTS.md", OS: "arch,cachyos", Category: "opencode",
 			Merge: entity.MergeMarkdownSections,
 		},
-		"commandcode_agents_manifest": {
-			ID: "commandcode_agents_manifest", Source: "configs/commandcode/AGENTS.md",
-			Destination: "~/.commandcode/AGENTS.md", OS: "windows", Category: "commandcode",
-			Merge: entity.MergeMarkdownSections,
-		},
-		"commandcode_agents_manifest_linux": {
-			ID: "commandcode_agents_manifest_linux", Source: "configs/commandcode/AGENTS.linux.md",
-			Destination: "~/.commandcode/AGENTS.md", OS: "debian,ubuntu", Category: "commandcode",
-			Merge: entity.MergeMarkdownSections,
-		},
-		"commandcode_agents_manifest_arch": {
-			ID: "commandcode_agents_manifest_arch", Source: "configs/commandcode/AGENTS.arch.md",
-			Destination: "~/.commandcode/AGENTS.md", OS: "arch,cachyos", Category: "commandcode",
-			Merge: entity.MergeMarkdownSections,
-		},
 		"pw_wrapper_cmd": {
 			ID: "pw_wrapper_cmd", Source: "configs/bin/pw.cmd",
 			Destination: "~/.local/bin/pw.cmd", OS: "windows",

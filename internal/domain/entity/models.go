@@ -89,12 +89,6 @@ const (
 	// are added. Template updates to an existing value do not propagate —
 	// that is the price of never overwriting; doctor --diff surfaces them.
 	MergeJSONDeep MergeMode = "json_deep"
-	// MergePermissionsUnion merges the CommandCode settings shape
-	// ({permissions: {allow, ask, deny}} string lists) by union: template
-	// entries and operator/agent-approved entries coexist, template order
-	// first. A destination that does not decode to that shape is kept
-	// untouched with a warning, never replaced.
-	MergePermissionsUnion MergeMode = "permissions_union"
 )
 
 // ConfigFile represents a system or user configuration file.
@@ -109,7 +103,7 @@ type ConfigFile struct {
 	SeedIfMissing bool      `yaml:"seed_if_missing,omitempty"` // write baseline only when destination does not exist (e.g. agent memory templates)
 	Merge         MergeMode `yaml:"merge,omitempty"`           // non-destructive merge with the existing user content
 	// RuntimeManaged marks a file the agent itself writes to while it runs
-	// (CommandCode appends approved commands to settings.json). Provisioning
+	// (the agent appends approved commands to its permission list). Provisioning
 	// still realigns it to the template — that is the cleanup — but the audit
 	// must not report the runtime's own writes as drift.
 	RuntimeManaged bool `yaml:"runtime_managed,omitempty"`
@@ -120,7 +114,7 @@ type ConfigFile struct {
 	OSValues map[string]map[string]string `yaml:"os_values,omitempty"`
 }
 
-// Skill represents an agent skill deployed to OpenCode and CommandCode.
+// Skill represents an agent skill deployed to OpenCode.
 type Skill struct {
 	Name        string   `yaml:"name"`
 	Description string   `yaml:"description"`
@@ -212,7 +206,7 @@ type RestrictedDir struct {
 	Path        string `yaml:"path"`
 	StrictACL   bool   `yaml:"strict_acl"`
 	Description string `yaml:"description"`
-	Category    string `yaml:"category,omitempty"` // agent subsystem ("opencode", "commandcode") or empty for machine-level
+	Category    string `yaml:"category,omitempty"` // agent subsystem ("opencode") or empty for machine-level
 	OS          string `yaml:"os,omitempty"`       // "windows", "linux" or empty for all
 	// OSValues expands this entry into one directory per OS variant; see
 	// EnvironmentVar.OSValues. Overridable fields: "path", "description".

@@ -83,7 +83,7 @@ type ProvisionShellResult struct {
 // categoryAllowed reports whether an entry belongs to one of the requested
 // agent subsystems. An empty filter provisions everything (machine-level
 // entries included, which is what `envctl run shell`/`run all` do); a filter
-// limits the run to the listed categories, so `envctl commandcode` never
+// limits the run to the listed categories, so `envctl opencode` never
 // touches opencode files and vice versa.
 func categoryAllowed(category string, filter []string) bool {
 	if len(filter) == 0 {
@@ -98,7 +98,7 @@ func categoryAllowed(category string, filter []string) bool {
 }
 
 // Execute provisions the shell, environment and config layers. Pass category
-// filters ("opencode", "commandcode") to restrict the run to one agent.
+// the "opencode" filter to restrict the run to the agent.
 func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...string) (*ProvisionShellResult, error) {
 	uc.logger.Info("Starting shell, environment, git, and configs provisioning (categories: %v)", categories)
 
@@ -261,16 +261,6 @@ func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...stri
 		// the Windows entry injects "shell": "pwsh" at deploy time.
 		if cf.ID == "opencode_config" {
 			content = withWindowsShellOverlay(content)
-		}
-
-		// mise-shim overlay for MCP server commands (opencode + commandcode):
-		// bare launcher fragments become absolute shim paths so agent child
-		// processes resolve without depending on the spawning process's PATH
-		// age (a stale background service env breaks bare mise shims even when
-		// the doctor PATH check is green). Shared with the doctor drift
-		// comparison via deployedMCPConfig — never duplicate the transform.
-		if cf.ID == "opencode_config" || cf.ID == "opencode_config_linux" || cf.ID == "commandcode_mcp" {
-			content = deployedMCPConfig(content, cf.ID)
 		}
 
 		// OS overlay for the single ssh-config base: the template carries no

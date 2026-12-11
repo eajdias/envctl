@@ -39,18 +39,15 @@ envctl doctor
       (`Envctl / Release freshness`, fix `run 'envctl self-update'`), igual vira `OK`, erro de
       rede é silêncio (o doctor continua offline por padrão).
    - `TempFolder`: pasta acima de 500 MB vira `WARN` quando o dono dominante é scratch do agente
-     (`opencode`, `commandcode`, `node-compile-cache`, `tsx-*`), e `INFO` quando o dominante é
+     (`opencode`, `node-compile-cache`, `tsx-*`), e `INFO` quando o dominante é
      cache de terceiros (Docker Desktop, WinGet, Brave updaters) — regenerável pelo app dono.
    - Integridade de `settings.json` do Terminal, perfis do PowerShell e `opencode.json`.
     - `ConfigFile` com merge é reportado como "merged with user content" (nunca drift):
-      `markdown_sections` (todos os `.md` gerenciados: `AGENTS.md` ×3, `SKILL-INDEX.md` ×2,
-      `REFERENCE.md`, agentes do CommandCode) preserva o bloco `envctl:user` byte a byte;
+      `markdown_sections` (todos os `.md` gerenciados: `AGENTS.md` ×3, `SKILL-INDEX.md`, `REFERENCE.md`) preserva o bloco `envctl:user` byte a byte;
       `script_sections` faz o mesmo no perfil PowerShell com marcadores `#`;
-      `json_deep` (`opencode.json` ×2, `mcp.json` do CommandCode, Terminal `settings.json`)
+      `json_deep` (`opencode.json` ×2, Terminal `settings.json`)
       mescla recursiva com o ao vivo vencendo conflitos; `json_deps` une dependências npm;
-      `ssh_hosts` preserva stanzas; `permissions_union` une as listas allow/ask/deny do
-      `settings.json` do CommandCode (runtime-managed: o agente anexa aprovações e o
-      provisioning não realinha mais por cima). Migração de arquivos legados sem marcador:
+      `ssh_hosts` preserva stanzas. Migração de arquivos legados sem marcador:
       idêntico ao gerenciado = deploy limpo; bloco gerenciado intacto + resto = resto vira
       conteúdo do usuário; editado por dentro = preservado inteiro (o `--diff` mostra para
       um trim manual único).
@@ -64,7 +61,7 @@ envctl doctor
       "Skipped") a menos que `--force`; `envctl doctor --diff` mostra o preview
       template-vs-ao-vivo por arquivo (read-only).
 4. **Runtime do usuário (npm libs)**: dependências de automação (`axios`, `cheerio`, `papaparse`) instaladas em `~/node_modules` via `npm install` quando `~/package.json` é mais novo.
-5. **Catálogo de Skills (12 portáteis, + espelho CommandCode)**:
+5. **Catálogo de Skills (10 portáteis)**:
    - Existência e conformidade das Skills em `~/.config/opencode/skills/`.
    - **Quarentena com janela de recuperação**: diretório de skill que saiu do manifesto é
      **movido** (nunca apagado) para `~/.config/opencode/.envctl-trash/skills/<nome>-<stamp>`,
@@ -78,19 +75,9 @@ envctl doctor
      sem `agent`/`permission` de V1, sem ações de permissão `bash`/`task`, `mode` em
      `primary|subagent|all` e `description` obrigatória em agente dispatchable. `OK` no shape
      nativo, `WARN` nomeando cada problema (config inválida passava pelo doctor verde).
-   - `Agents` do CommandCode: valida cada `~/.commandcode/agents/*.md` em duas camadas —
-     carga (`name` == nome do arquivo, nomes reservados ignorados) e **schema documentado**
-     (docs/agents): `tools`/`disallowedTools` (aceita `"a, b"`, lista YAML ou `"*"`; id
-     fora do catálogo = `INFO`, `agent`/`agent_output` = `WARN` porque nunca podem ser
-     concedidos), `permissionMode` no conjunto válido, `maxTurns` inteiro positivo,
-     `background`/`showOutput` booleanos, `model`/`reasoningEffort` não vazios. `WARN` nomeia
-     o campo, porque o runtime **ignora** valor inválido em silêncio e o agente carrega com
-     menos capacidades do que o frontmatter pede; chave desconhecida não gera diagnóstico
-     (o runtime também a ignora).
    - `git worktree`: parse de `git worktree list --porcelain` — entrada `prunable` vira `WARN`
      com hint de `git worktree prune` **após revisão manual**; entrada `locked` vira `INFO`
-     (trabalho intencional). Vale para worktrees do OpenCode **e** do CommandCode
-     (`~/.commandcode/worktrees/`), porque ambas são `git worktree` do mesmo repo. O
+     (trabalho intencional). O
      `doctor` nunca poda, destrava ou remove worktree.
 7. **Performance Linux (read-only)**:
    - `Performance` agrega swap, zram, governor, scheduler, journald, `fstrim.timer` e serviços.
@@ -144,7 +131,7 @@ O backup atômico é ilimitado por padrão, então cada execução que diverge d
 
 - A poda é **recursiva**: as árvores de skills são aninhadas (`~/.config/opencode/skills/<skill>/SKILL.md`), e uma varredura só do topo nunca as alcançava — o resultado era 1 backup por redeploy acumulando indefinidamente.
 - O agrupamento é por **caminho do arquivo original**, não por nome base: dois `SKILL.md` em diretórios diferentes não disputam o mesmo slot de `keep_newest`.
-- Aplicada em `~/.config/opencode` e `~/.commandcode` com `keep_newest: 1` (um backup por arquivo, o suficiente para rollback de edição manual).
+- Aplicada em `~/.config/opencode` com `keep_newest: 1` (um backup por arquivo, o suficiente para rollback de edição manual).
 - Arquivos com conteúdo **idêntico** não geram backup nenhum (diff-gate por hash), então redeploy sem mudança não deixa rastro.
 
 ### 3. Idempotência em Gerenciadores de Pacotes

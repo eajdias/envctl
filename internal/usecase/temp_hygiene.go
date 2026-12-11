@@ -206,7 +206,7 @@ const (
 )
 
 // dominantTempOwner names the owner of the largest entry in the temp folder.
-// Scratch is the agent's own working set (opencode, commandcode, node/tsx
+// Scratch is the agent's own working set (opencode, node/tsx
 // caches); third-party is Docker Desktop, WinGet, Brave updaters and the like.
 // An empty or unreadable directory reports scratch, which errs toward warning.
 func dominantTempOwner(tempDir string) string {
@@ -237,7 +237,6 @@ func tempOwner(name string) string {
 	lower := strings.ToLower(name)
 	switch {
 	case strings.HasPrefix(lower, "opencode"),
-		strings.HasPrefix(lower, "commandcode"),
 		strings.HasPrefix(lower, "node-compile-cache"),
 		strings.HasPrefix(lower, "tsx-"),
 		strings.HasPrefix(lower, "bunx-"),

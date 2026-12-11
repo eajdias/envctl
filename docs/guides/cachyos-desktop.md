@@ -31,8 +31,15 @@ Default zero-fricção: `run desktop` semeia `configs/opencode.desktop-min.json`
 (formatter, watcher.ignore, commands commit/review em PT como objeto com
 `template`, `experimental.todo`, só MCP `browse`) **apenas se** `~/.config/opencode/opencode.json`
 não existir; arquivo existente nunca é tocado. `--with-agentes-completos`
-provisiona a config completa (5 subagentes + MCP exa/brave + secrets) via
-`run opencode`. `~/Dev/AGENTS.md` (contexto da máquina: discos, toolchain,
-Proton, regra /tmp) é seed via `run shell`. `mise use -g node@26` continua
-manual: o provider do envctl é dono do pin `node@24` e `update` nunca move
-runtime sem ordem explícita.
+provisiona a config completa (subagentes + plugins) via `run opencode` — os
+demais MCPs foram descontinuados e saíram dos templates em 30/11/2026.
+`~/Dev/AGENTS.md` (contexto da máquina: discos, toolchain, Proton, regra /tmp)
+é seed via `run shell`.
+
+## Runtimes no Arch (decisão 30/11/2026)
+
+No Arch/CachyOS o **pacman é dono** de Node/Go/pnpm/TypeScript/Prettier
+(latest rolling do repo) e o **Python centraliza no uv** (`uv python install
+latest`, venvs `--python`, `uv tool`): sistema limpo, sem camada de shims.
+O mise continua só nos caminhos não-Arch (Windows/Ubuntu), onde o pacman não
+existe — providers/bootstrap pulam o mise no Arch com INFO explícito.

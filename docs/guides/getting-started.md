@@ -8,7 +8,7 @@
 
 O `envctl` deixa uma máquina nova pronta para trabalhar com agentes de IA:
 instala os programas do dia a dia (git, ripgrep, Docker, Node.js, Python, Go…),
-ajusta o sistema e configura os agentes **OpenCode** e **CommandCode** com as
+ajusta o sistema e configura o agente **OpenCode** com as
 skills deste repositório.
 
 Suporta **Windows 11**, **Ubuntu/Debian** e **Arch/CachyOS** (64 bits).
@@ -22,7 +22,7 @@ Suporta **Windows 11**, **Ubuntu/Debian** e **Arch/CachyOS** (64 bits).
   telemetria e alguns recursos, remove aplicativos pré-instalados) + pacotes.
 - **Linux (perfil completo):** pacotes + tuning de performance (sysctl/zram) +
   serviços (ex.: Docker). No CachyOS, também a stack de gaming.
-- Configura os agentes de IA (OpenCode/CommandCode) e as skills do repositório.
+- Configura o agente de IA (OpenCode) e as skills do repositório.
 - Nenhum segredo/token fica no repositório — chaves locais ficam fora do git.
 - É **idempotente**: pode rodar de novo quando quiser; o que já está certo não
   é refeito.

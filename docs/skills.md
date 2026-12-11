@@ -8,10 +8,9 @@ Dez skills. O critério de entrada é deliberadamente estreito:
 > como skill: viram `references/` (carregado sob demanda) ou linha do `AGENTS.md`.
 
 Isso é medido, não estético: o catálogo é injetado em **todo turno**. Medido com
-`cmdc -p`, 48 skills custavam ~6,4k tokens/turn e, com o budget default do CommandCode,
-o runtime degrada o catálogo para **nome + location** — nesse modo a auto-ativação
-**não acontece** (0 chamadas de `activate_skill` observadas). Com 10 skills, o catálogo
-cabe no default e a description volta a chegar ao modelo.
+probe de catálogo, 48 skills custavam ~6,4k tokens/turn e descrições longas degradam
+o matching por description. Com 10 skills curtas, a description volta a chegar ao
+modelo inteira.
 
 ## As 10
 
@@ -63,8 +62,7 @@ o arquivo correspondente**.
 
 - `description` é o **único** sinal de ativação que o modelo tem antes do load: escreva
   "use quando" na primeira frase.
-- No CommandCode, `description + when_to_use` são cortados em **249 caracteres**
-  (semântica de `String.slice`: conta caracteres, não bytes). O repo garante
-  `description + 2 + when_to_use ≤ 247` nas skills que declaram o campo, e
-  `TestWhenToUseFitsCommandCodeCatalog` trava isso.
+- `description + 2 + when_to_use ≤ 247` caracteres (runes) nas skills que
+  declaram o campo — regra de catálogo curto do repo, travada por
+  `TestWhenToUseFitsCatalogBudget`.
 - Fechado em 10 pela aritmética: `25 + N×391 ≤ 8000` (default) ⇒ `N ≤ 20`.

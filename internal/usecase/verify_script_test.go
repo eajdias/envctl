@@ -225,7 +225,7 @@ func TestVerifyScriptWithoutHomeUsesFallbackLogPath(t *testing.T) {
 func TestVerifyScriptHonoursRepoLocalOverride(t *testing.T) {
 	dir := t.TempDir()
 	initRepo(t, dir)
-	writeTestFile(t, dir, ".commandcode/verify.sh", "#!/bin/sh\necho 'override rodou'\nexit 1\n")
+	writeTestFile(t, dir, ".envctl/verify.sh", "#!/bin/sh\necho 'override rodou'\nexit 1\n")
 
 	code, out := runVerify(t, dir, nil, "--git-push")
 	if code != 2 {
@@ -239,7 +239,7 @@ func TestVerifyScriptHonoursRepoLocalOverride(t *testing.T) {
 func TestVerifyScriptSkipEscapeHatch(t *testing.T) {
 	dir := t.TempDir()
 	initRepo(t, dir)
-	writeTestFile(t, dir, ".commandcode/verify.sh", "#!/bin/sh\nexit 1\n")
+	writeTestFile(t, dir, ".envctl/verify.sh", "#!/bin/sh\nexit 1\n")
 
 	code, _ := runVerify(t, dir, []string{"ENVCTL_SKIP_VERIFY=1"}, "--git-push")
 	if code != 0 {
@@ -632,7 +632,7 @@ func TestVerifyScriptFindsWindowsPythonToolFromScripts(t *testing.T) {
 }
 
 // A hung check must fail fast at the per-check timeout instead of blocking the
-// push forever. .commandcode/verify.sh runs through the blocking `check` helper,
+// push forever. .envctl/verify.sh runs through the blocking `check` helper,
 // so it exercises run_capped without depending on any toolchain.
 func TestVerifyTimeoutBoundsHungCheck(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -645,7 +645,7 @@ func TestVerifyTimeoutBoundsHungCheck(t *testing.T) {
 	initRepo(t, dir)
 	// `exec sleep 30` replaces the shell so there is no orphan child holding the
 	// output pipe; without the per-check timeout this hangs for the full 30s.
-	writeTestFile(t, dir, ".commandcode/verify.sh", "#!/bin/sh\nexec sleep 30\n")
+	writeTestFile(t, dir, ".envctl/verify.sh", "#!/bin/sh\nexec sleep 30\n")
 
 	start := time.Now()
 	code, out := runVerify(t, dir, []string{"ENVCTL_VERIFY_TIMEOUT=1"}, "--git-push")

@@ -19,7 +19,7 @@ metadata:
 
 ## Triggers (lista estendida)
 
-Viva na lista de catálogo do OpenCode, truncada em 249 chars pelo CommandCode — por isso o resumo
+Viva na lista de catálogo do OpenCode — por isso o resumo
 acima é curto. Quando a skill carregar, use esta lista para casar o pedido:
 
 Triggers: plano, planejar, planejamento, especificação, spec, design da implementação, passo a passo, antes de codar, tarefa grande, quebrar em etapas, roadmap.
