@@ -15,22 +15,21 @@ import (
 )
 
 // 4. Audit OpenCode Global Rules (AGENTS.md)
+//
+// Presence/absence of the file is owned by the generic ConfigFile
+// manifest audit, which already reports a missing global AGENTS.md as
+// ERROR — emitting a second WARN here double-counted the same absence.
+// This audit only confirms the load path when the file is present.
 func (uc *DoctorAuditUseCase) auditAGENTSRules(addDiag func(entity.Diagnostic)) {
 	globalAgentsPath := filepath.Join("~/.config/opencode/AGENTS.md")
 	if !uc.fsManager.Exists(globalAgentsPath) {
-		addDiag(entity.Warn(
-			"OpenCode",
-			"AGENTS.md (global rules)",
-			fmt.Sprintf("Global rules file missing (%s) - opencode loads rules from this path, not ~/AGENTS.md", globalAgentsPath),
-			"run 'envctl run shell'",
-		))
-	} else {
-		addDiag(entity.OK(
-			"OpenCode",
-			"AGENTS.md (global rules)",
-			"Global rules present at ~/.config/opencode/AGENTS.md",
-		))
+		return
 	}
+	addDiag(entity.OK(
+		"OpenCode",
+		"AGENTS.md (global rules)",
+		"Global rules present at ~/.config/opencode/AGENTS.md (opencode loads rules from this path, not ~/AGENTS.md)",
+	))
 }
 
 // 4.5. Audit OpenCode MCP file references: opencode fails hard at

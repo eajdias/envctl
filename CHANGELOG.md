@@ -20,6 +20,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   para build `dev`/`go run` (checkout + toolchain são o caminho de
   invocação; nenhum binário permanente é esperado). Binário
   versionado em uso fora do PATH ou atrás do checkout segue `WARN`.
+- **Sem diagnóstico duplicado para o AGENTS.md global:** arquivo
+  ausente é reportado uma só vez (ERROR do audit `ConfigFile`); o
+  audit de regras do OpenCode só confirma o caminho de carregamento
+  quando o arquivo está presente.
 
 ### Removed
 
