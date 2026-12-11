@@ -48,7 +48,7 @@ packages:
     os: arch,cachyos
     category: gaming
 
-  # Launchers & streaming (homelab inventory 95/50-games: GOG/Epic + mixed
+  # Launchers (GOG/Epic + mixed catalog via heroic/lutris)
   # catalog + Sunshine/Moonlight vaapi stream to weak clients)
   - id: heroic-games-launcher
     name: Heroic launcher (GOG/Epic)

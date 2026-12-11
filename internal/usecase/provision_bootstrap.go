@@ -418,17 +418,22 @@ curl -LsSf https://astral.sh/uv/install.sh | sh`)
 
 	// 7b. Python latest via uv (centralization decision 30/11/2026): uv owns
 	// interpreters for projects/venvs; the system python stays the OS base.
-	// Soft step: offline or uv missing reports WARN with the manual command.
+	// `uv python install latest` is NOT a valid request in current uv, so the
+	// newest stable is resolved from `uv python list --only-downloads`
+	// (stable pattern excludes alphas/freethreaded). Soft step: offline or uv
+	// missing reports WARN with the manual command.
 	if uc.hasTool(ctx, "uv") {
 		uc.logger.Info("LinuxBootstrap: ensuring latest Python via uv")
-		out, err := uc.runShell(ctx, `"$HOME/.local/bin/uv" python install latest`)
+		out, err := uc.runShell(ctx, `VER=$("$HOME/.local/bin/uv" python list --only-downloads 2>/dev/null | grep -E '^cpython-[0-9]+\.[0-9]+\.[0-9]+-linux' | head -1 | sed -E 's/^cpython-([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/')
+test -n "$VER"
+"$HOME/.local/bin/uv" python install "$VER"`)
 		if err != nil {
 			uc.logger.Error("LinuxBootstrap: uv python install latest failed: %s (%s)", out, err)
 			result.Diagnostics = append(result.Diagnostics, entity.Warn(
 				"LinuxBootstrap",
 				"uv Python (latest interpreter)",
 				fmt.Sprintf("uv python install latest failed: %v (%s)", err, out),
-				"Run 'uv python install latest' manually",
+				"Run 'uv python install' (newest stable) manually",
 			))
 		} else {
 			result.Diagnostics = append(result.Diagnostics, entity.OK(
