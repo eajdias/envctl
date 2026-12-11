@@ -190,11 +190,15 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 	// bootstrap runs `envctl doctor` from a shell the bootstrap cannot refresh,
 	// so the audit (not the install) is what confirms the binary is reachable.
 	if envctlPath, err := exec.LookPath("envctl"); err != nil || envctlPath == "" {
+		pathHint := "add the install dir (~/.local/bin) to PATH, then open a new shell (install via bootstrap.sh if missing)"
+		if runtime.GOOS == "windows" {
+			pathHint = "run 'bootstrap.ps1 -Force' (Windows) or add the install dir to PATH, then open a new shell"
+		}
 		addDiag(entity.Warn(
 			"Envctl",
 			"PATH",
 			"envctl is not on PATH — the bootstrap install dir was not persisted",
-			"run 'bootstrap.ps1 -Force' (Windows) or add the install dir to PATH, then open a new shell",
+			pathHint,
 		))
 	} else {
 		addDiag(entity.OK(
@@ -630,11 +634,15 @@ func (uc *DoctorAuditUseCase) auditEnvctlFreshness(ctx context.Context, addDiag 
 		uc.checkLatestRelease(ctx, addDiag)
 		return
 	}
+	binaryName := "envctl"
+	if runtime.GOOS == "windows" {
+		binaryName = "envctl.exe"
+	}
 	addDiag(entity.Warn(
 		"Envctl",
 		"Binary freshness",
 		fmt.Sprintf("running binary reports %s but the repo checkout is at %s — embedded templates are stale", printableVersion(uc.envctlVersion), describe),
-		`rebuild: go build -ldflags "-X main.Version=$(git describe --tags --always)" -o envctl.exe ./cmd/envctl`,
+		fmt.Sprintf(`rebuild: go build -ldflags "-X main.Version=$(git describe --tags --always)" -o %s ./cmd/envctl`, binaryName),
 	))
 	uc.checkLatestRelease(ctx, addDiag)
 }
