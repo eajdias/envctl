@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>envctl · Web Console (protótipo Design 1)</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#111822; --panel2:#151e2a; --line:#243244;
+    --text:#e6edf6; --muted:#8ea1b8; --cyan:#22d3ee; --magenta:#e879f9;
+    --ok:#34d399; --warn:#fbbf24; --err:#fb7185; --info:#60a5fa;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+  button,input{font:inherit;color:inherit}
+  button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;transition:.15s}
+  button:hover:not(:disabled){border-color:var(--cyan);background:#1b2838}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:linear-gradient(135deg,#0e7490,#7e22ce);border-color:#38bdf8;font-weight:600}
+  button.primary:hover:not(:disabled){filter:brightness(1.18)}
+  button.ghost{background:transparent}
+  button.sm{padding:3px 9px;font-size:12px;border-radius:6px}
+
+  .proto{background:#3b2800;color:#fcd34d;border-bottom:1px solid #785200;padding:5px 18px;font:12px var(--mono);display:flex;justify-content:space-between;gap:12px}
+  header{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{font:700 19px var(--mono);letter-spacing:.5px}
+  .brand b:first-child{color:var(--cyan)} .brand b:last-child{color:var(--magenta)}
+  .tabs{display:flex;gap:4px;background:#0d131b;border:1px solid var(--line);border-radius:9px;padding:3px}
+  .tabs button{border:0;background:transparent;border-radius:6px;padding:5px 13px;color:var(--muted)}
+  .tabs button.active{background:#1d2b3c;color:var(--text);box-shadow:inset 0 0 0 1px #2d425c}
+  .session{margin-left:auto;display:flex;align-items:center;gap:10px;font:12px var(--mono);color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;box-shadow:0 0 8px var(--ok)}
+  .dot.running{background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+
+  main{max-width:1360px;margin:0 auto;padding:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .card+.card{margin-top:14px}
+  .cardhead{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .cardhead h2{margin:0;font-size:14px;font-weight:600;letter-spacing:.2px}
+  .badge{font:12px var(--mono);padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#0d131b;color:var(--muted)}
+  .badge.ok{color:var(--ok);border-color:#1c5c48;background:#0c221c}
+  .badge.warn{color:var(--warn);border-color:#6b5015;background:#241b09}
+  .badge.err{color:var(--err);border-color:#6d2b3b;background:#270f17}
+
+  .hero{padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;background:linear-gradient(110deg,#101b27,#111822 60%)}
+  .hero h1{margin:0 0 4px;font-size:18px}
+  .hero p{margin:0;color:var(--muted);font-size:13px}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap}
+  .kpi{background:#0d131b;border:1px solid var(--line);border-radius:9px;padding:8px 14px;min-width:92px;text-align:center}
+  .kpi .n{font:700 22px var(--mono)} .kpi .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .kpi.ok .n{color:var(--ok)} .kpi.warn .n{color:var(--warn)} .kpi.err .n{color:var(--err)}
+  .bar{height:6px;background:#0d131b;border-radius:99px;overflow:hidden;border-bottom:1px solid var(--line)}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--magenta));width:0;transition:width .25s}
+
+  .toolbar{padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+  .chips{display:flex;gap:5px;flex-wrap:wrap}
+  .chip{padding:5px 11px;font-size:12px;border-radius:999px;background:#0d131b;border:1px solid var(--line);color:var(--muted)}
+  .chip.active{color:var(--cyan);border-color:#1d6b80;background:#0b222b}
+  .search{margin-left:auto;background:#0d131b;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:220px}
+  .search input{background:transparent;border:0;outline:0;width:100%;font-size:13px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;padding:9px 12px;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid var(--line);background:#0e151e}
+  td{padding:9px 12px;border-bottom:1px solid #1b2634;vertical-align:top}
+  tr:hover td{background:#141e2a}
+  tr.detail-row td{background:#0d141d;padding:0}
+  .st{font:700 12px var(--mono);white-space:nowrap}
+  .st.OK{color:var(--ok)} .st.WARN{color:var(--warn)} .st.ERROR{color:var(--err)} .st.INFO{color:var(--info)}
+  .comp{font-family:var(--mono);color:#c7d7eb}
+  .sys{color:var(--muted)}
+  .fix{font-size:12px;color:var(--muted)}
+  .fix code{color:var(--cyan);font-family:var(--mono)}
+  .rowact{display:flex;gap:5px;justify-content:flex-end;white-space:nowrap}
+  .manual{font:11px var(--mono);color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:3px 8px}
+  .expand{padding:12px 16px;font:12px var(--mono);color:#a8bbd2;white-space:pre-wrap;border-left:3px solid var(--cyan)}
+
+  .footer{padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0e151e;border-top:1px solid var(--line)}
+  .footer .spacer{flex:1}
+  .hint{font:11px var(--mono);color:var(--muted)}
+
+  .log{font:12px/1.6 var(--mono);color:#a8bbd2;padding:10px 16px;max-height:210px;overflow:auto;background:#090d12}
+  .log .ts{color:#54708d} .log .ok{color:var(--ok)} .log .warn{color:var(--warn)} .log .err{color:var(--err)} .log .cy{color:var(--cyan)}
+
+  /* Run view */
+  .steps{padding:14px 16px;display:grid;gap:8px}
+  .step{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:9px 12px;background:#0d131b;border:1px solid var(--line);border-radius:8px}
+  .step .ic{font:700 14px var(--mono);color:var(--muted)}
+  .step.done .ic{color:var(--ok)} .step.active .ic{color:var(--cyan)} .step.fail .ic{color:var(--err)}
+  .step .meta{font:11px var(--mono);color:var(--muted)}
+  .step .prog{height:4px;background:#1b2634;border-radius:99px;margin-top:6px;overflow:hidden}
+  .step .prog>i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--magenta));width:0;transition:width .3s}
+
+  /* Drawer */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center;z-index:20}
+  .overlay.open{display:flex}
+  .drawer{width:min(960px,96vw);max-height:78vh;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;display:flex;flex-direction:column;box-shadow:0 -20px 60px #0008}
+  .drawer header{background:#0e151e;border-radius:14px 14px 0 0}
+  .diff{overflow:auto;padding:14px 18px;font:12px/1.65 var(--mono);white-space:pre;background:#090d12;flex:1}
+  .diff .add{color:var(--ok)} .diff .del{color:var(--err)} .diff .hunk{color:var(--info)}
+  .toast{position:fixed;right:18px;bottom:18px;background:#102a24;border:1px solid #1c5c48;color:var(--ok);padding:10px 14px;border-radius:9px;font:12px var(--mono);display:none;z-index:30}
+  .toast.show{display:block}
+  @media(max-width:800px){th:nth-child(2),td:nth-child(2){display:none}.hero{grid-template-columns:1fr}.search{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<div class="proto"><span>PROTÓTIPO · Design 1 (Web Console SSE) · dados simulados, sem backend</span><span>envctl · ui-preview.html</span></div>
+
+<header>
+  <div class="brand"><b>ENV</b><b>CTL</b></div>
+  <div class="tabs">
+    <button id="tab-doctor" class="active">doctor</button>
+    <button id="tab-run">run windows</button>
+  </div>
+  <div class="session">
+    <span class="dot running" id="conn-dot"></span>
+    <span id="conn-label">127.0.0.1:41237 · SSE conectado · token one-time</span>
+    <button class="sm ghost" id="btn-replay" title="Reinicia a simulação de stream">↻ replay</button>
+  </div>
+</header>
+
+<main>
+  <!-- ================= DOCTOR ================= -->
+  <section id="view-doctor">
+    <div class="card">
+      <div class="hero">
+        <div>
+          <h1 id="health-title">Auditing environment components...</h1>
+          <p id="health-sub">Doctor · win11-workstation · envctl v2.x · origem: stdin do terminal</p>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="n" id="k-total">0</div><div class="l">checks</div></div>
+          <div class="kpi ok"><div class="n" id="k-ok">0</div><div class="l">OK</div></div>
+          <div class="kpi warn"><div class="n" id="k-warn">0</div><div class="l">WARN</div></div>
+          <div class="kpi err"><div class="n" id="k-err">0</div><div class="l">ERROR</div></div>
+        </div>
+      </div>
+      <div class="bar"><i id="progress"></i></div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead">
+        <h2>Diagnósticos</h2>
+        <span class="badge" id="shown-count">0 linhas</span>
+        <span class="badge warn" title="Nunca auto-fix: revisão manual">INFO/manual = 1</span>
+      </div>
+      <div class="toolbar">
+        <div class="chips" id="chips">
+          <button class="chip active" data-f="all">Todos</button>
+          <button class="chip" data-f="issues">WARN + ERROR</button>
+          <button class="chip" data-f="OpenCode">OpenCode</button>
+          <button class="chip" data-f="Packages">Packages</button>
+          <button class="chip" data-f="Shell">Shell</button>
+          <button class="chip" data-f="Git">Git</button>
+        </div>
+        <label class="search"><input id="q" placeholder="filtrar componente / detalhe  ( / )"></label>
+      </div>
+      <table>
+        <thead><tr><th style="width:86px">Status</th><th style="width:110px">System</th><th>Component</th><th>Details</th><th>Fix action</th><th style="width:130px"></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="footer">
+        <button class="primary" id="btn-fix">Aplicar correções seguras (--fix)</button>
+        <button id="btn-diffs">Ver diffs (--diff)</button>
+        <button class="ghost" id="btn-copy">Copiar relatório</button>
+        <span class="spacer"></span>
+        <span class="hint">[d] diff · [w] warnings · [/] buscar · Ctrl-C no terminal cancela tudo</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead">
+        <h2>Log ao vivo</h2>
+        <span class="badge">mesmo texto do stdout (PTerm)</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="sm ghost" id="btn-log-toggle">recolher</button>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <!-- ================= RUN ================= -->
+  <section id="view-run" style="display:none">
+    <div class="card">
+      <div class="hero">
+        <div>
+          <h1 id="run-title">Provisioning Windows 11 profile...</h1>
+          <p>Fase 0 → pacotes → shell → skills → tweaks · idempotente, backup atômico antes de divergências</p>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="n" id="r-total">6</div><div class="l">fases</div></div>
+          <div class="kpi ok"><div class="n" id="r-done">0</div><div class="l">concluídas</div></div>
+          <div class="kpi warn"><div class="n" id="r-skip">0</div><div class="l">skips</div></div>
+        </div>
+      </div>
+      <div class="bar"><i id="r-progress"></i></div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h2>Progresso por subsistema</h2><span class="badge" id="r-mode">modo: convergir</span></div>
+      <div class="steps" id="steps"></div>
+      <div class="footer">
+        <button id="btn-dry">Alternar --dry-run</button>
+        <button class="ghost" id="btn-run-replay">↻ replay</button>
+        <span class="spacer"></span>
+        <span class="hint">Logs completos em ~/.envctl/logs/</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h2>Log ao vivo</h2><span class="badge">stdout espelhado</span></div>
+      <div class="log" id="r-log"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Diff drawer -->
+<div class="overlay" id="overlay">
+  <div class="drawer">
+    <header>
+      <div class="brand" style="font-size:15px">Config Diff <span class="badge" id="diff-target" style="margin-left:8px"></span></div>
+      <span class="spacer" style="flex:1"></span>
+      <button class="sm primary" id="btn-apply-diff">Aplicar com backup .bak.20270101-143220</button>
+      <button class="sm ghost" id="btn-close-diff">fechar [Esc]</button>
+    </header>
+    <div class="diff" id="diff-body"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- simulated doctor dataset (envctl semantics) ---------------- */
+const SEED = [
+  ["OK","System","PATH","PATH contém ~/.local/bin e %APPDATA%\\npm", "", false],
+  ["OK","Packages","winget (declared)","58/58 pacotes declarados presentes", "", false],
+  ["OK","Packages","npm globals","@taplo/cli, prettier, typescript @latest", "", false],
+  ["OK","Shell","env vars (2)","ENVCTL_TEMP, NODE_PATH convergidas", "", false],
+  ["OK","Shell","directories (15)","12 + 3 só-Windows, ACLs restritas", "", false],
+  ["OK","Git","global config (6)","fscache, preloadindex, longpaths, autocrlf=input", "", false],
+  ["OK","OpenCode","Config file references","todas as refs {file:...} resolvem", "", false],
+  ["OK","OpenCode","Database","opencode.db 12.4 MB · 64 páginas livres", "", false],
+  ["OK","OpenCode","Tool Output","diretório presente", "", false],
+  ["OK","OpenCode","TempFolder","C:\\temp (ENVCTL_TEMP)", "", false],
+  ["OK","OpenCode","Verify","sem hooks globais legados", "", false],
+  ["OK","Performance","profile","não aplicável neste host (workstation)", "", false],
+  ["INFO","OpenCode","git worktree","1 entrada prunable: .worktrees/old-feature (git worktree prune)","", false],
+  ["INFO","System","specs (INFO-only)","32 GB RAM · NVMe · GPU NVIDIA", "", false],
+  ["WARN","OpenCode","Config shape (V2)","legacyAgentFields em 'review': 'prompt' (ignorado pelo V2)","envctl run opencode", true],
+  ["WARN","Packages","winget (drift)","Anysphere.Cursor 2.4.1 → 2.5.0 declarado","envctl run winget", true],
+  ["WARN","OpenCode","AGENTS.md (identity coverage)","nenhuma variante casa com a distro detectada","revisar manifests/shell.yaml", false],
+  ["ERROR","OpenCode","Skills (frontmatter + count)","skill 'git-workflow': frontmatter inválido — ignorada em runtime","envctl run skills", true],
+  ["ERROR","Shell","~/.bashrc","referência morta ao shim envctl do uv","envctl run shell", true]
+];
+
+const DIFFS = {
+  "OpenCode|Config shape (V2)": `--- a/configs/opencode.json (template)
++++ b/~/.config/opencode/opencode.json (deploy)
+@@ -41,7 +41,6 @@
+     "review": {
+       "mode": "primary",
+-      "prompt": "Revisao read-only ...",
+       "description": "Revisao read-only: audita e reporta sem modificar nada",
+       "permissions": [ ... ]
+     }
+`,
+  "Packages|winget (drift)": `--- manifesto
++++ máquina
+@@ -12,4 +12,4 @@
+ - id: Anysphere.Cursor
+-  version: 2.5.0
++  version: 2.4.1
+   type: winget
+`,
+  "OpenCode|Skills (frontmatter + count)": `--- configs/skills/git-workflow/SKILL.md
++++ ~/.config/opencode/skills/git-workflow/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+-name: git-workflow
++name: "git-workflow: worktrees e PR"
+ description: Checklist de worktrees, commits e PRs
+ ---
+`,
+  "Shell|~/.bashrc": `--- ~/.bashrc
++++ ~/.bashrc (após envctl run shell)
+@@ -88,3 +88,2 @@
+ export PATH="$HOME/.local/bin:$PATH"
+-eval "$(~/.local/bin/env activate)"   # shim morto do uv
+ export FZF_DEFAULT_OPTS="..."
+`
+};
+
+let checks = [], streamTimer = null, filter = "all", query = "", expanded = null, diffKey = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const now = () => new Date().toTimeString().slice(0,8);
+
+function log(line, cls="", el="#log"){
+  const d = document.createElement("div");
+  d.innerHTML = `<span class="ts">[${now()}]</span> <span class="${cls}">${esc(line)}</span>`;
+  $(el).appendChild(d); $(el).scrollTop = $(el).scrollHeight;
+}
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2600); }
+
+function resetDoctor(){
+  clearInterval(streamTimer);
+  checks = SEED.map(([status,system,target,details,fix,safe],i) => ({id:i,status,system,target,details,fix,safe,shown:false}));
+  $("#log").innerHTML = ""; expanded = null; filter = "all"; query = "";
+  $("#q").value = ""; document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c.dataset.f==="all"));
+  log("ENVCTL · Universal Environment Provisioner", "cy");
+  log("Running Environment Health Diagnostics (Doctor)", "cy");
+  log("Servidor local 127.0.0.1:41237 · SSE /events · token one-time", "cy");
+  $("#health-title").textContent = "Auditing environment components...";
+  $("#btn-fix").disabled = true;
+  streamTimer = setInterval(()=>{
+    const next = checks.find(c=>!c.shown);
+    if(!next){ clearInterval(streamTimer); finishDoctor(); return; }
+    next.shown = true;
+    log(`[${next.status.padEnd(5)}] ${next.system} · ${next.target}${next.status!=="OK"?"  →  "+next.details:""}`,
+        next.status.toLowerCase()==="ok"?"ok":next.status.toLowerCase()==="warn"?"warn":next.status.toLowerCase()==="error"?"err":"");
+    render();
+  }, 130);
+}
+
+function finishDoctor(){
+  $("#conn-dot").classList.remove("running");
+  const err = checks.filter(c=>c.status==="ERROR").length, warn = checks.filter(c=>c.status==="WARN").length;
+  $("#health-title").textContent = err ? `DEGRADED (${err} Errors)` : warn ? `SUB-OPTIMAL (${warn} Warnings)` : "EXCELLENT (100% Ready)";
+  $("#btn-fix").disabled = false;
+  log("Audit completed · " + checks.filter(c=>c.status==="OK").length + " OK / " + warn + " WARN / " + err + " ERROR", "cy");
+}
+
+function render(){
+  const vis = checks.filter(c=>c.shown);
+  const ok = vis.filter(c=>c.status==="OK").length;
+  const warn = vis.filter(c=>c.status==="WARN").length;
+  const err = vis.filter(c=>c.status==="ERROR").length;
+  $("#k-total").textContent = vis.length; $("#k-ok").textContent = ok;
+  $("#k-warn").textContent = warn; $("#k-err").textContent = err;
+  $("#progress").style.width = (vis.length/checks.length*100)+"%";
+
+  const list = vis.filter(c=>{
+    if(filter==="issues" && !["WARN","ERROR"].includes(c.status)) return false;
+    if(filter!=="all" && filter!=="issues" && c.system!==filter) return false;
+    if(query && !(c.system+" "+c.target+" "+c.details+" "+(c.fix||"")).toLowerCase().includes(query)) return false;
+    return true;
+  });
+  $("#shown-count").textContent = `${list.length} de ${vis.length} linhas`;
+  $("#rows").innerHTML = list.map(c=>{
+    const diff = DIFFS[`${c.system}|${c.target}`];
+    const actions = c.status==="OK" || c.status==="INFO" ? `<span class="manual">${c.status==="INFO"?"manual / INFO":"-"}</span>` :
+      `<div class="rowact">${diff?`<button class="sm" data-act="diff" data-id="${c.id}">diff</button>`:""}`+
+      (c.safe?`<button class="sm" data-act="fix1" data-id="${c.id}">aplicar</button>`:`<span class="manual">manual</span>`)+`</div>`;
+    const fixHtml = c.fix ? (c.status!=="OK"&&c.status!=="INFO" ? `<code>${esc(c.fix)}</code>` : esc(c.fix)) : "-";
+    let html = `<tr><td class="st ${c.status}">${c.status==="OK"?"✔ OK":c.status==="WARN"?"⚠ WARN":c.status==="ERROR"?"✘ FAIL":"ℹ INFO"}</td>`+
+      `<td class="sys">${esc(c.system)}</td><td class="comp">${esc(c.target)}</td><td>${esc(c.details)}</td>`+
+      `<td class="fix">${fixHtml}</td><td>${actions}</td></tr>`;
+    if(expanded===c.id) html += `<tr class="detail-row"><td colspan="6"><div class="expand">`+
+      `diagnostic: ${c.system} / ${c.target}\nstatus: ${c.status}\ndetails: ${c.details}\n`+
+      `fix: ${c.fix||"nenhuma ação automática"}\nbackup: ${c.safe?".bak.YYYYMMDD-HHMMSS antes de escrever":"não se aplica (item manual)"}`+
+      `</div></td></tr>`;
+    return html;
+  }).join("");
+}
+
+function applySafeFix(c){
+  if(!c.safe || c.status==="OK") return;
+  c.status="OK"; c.fix=""; c.details += " (corrigido com backup atômico)";
+  log(`FIX ${c.system} · ${c.target} → OK (.bak.20270101-143220)`, "ok");
+  render();
+}
+
+/* events */
+$("#rows").addEventListener("click",e=>{
+  const b = e.target.closest("button[data-act]"); if(!b) return;
+  const c = checks.find(x=>x.id===+b.dataset.id);
+  if(b.dataset.act==="diff"){ openDiff(c); return; }
+  if(b.dataset.act==="fix1"){ applySafeFix(c); toast("correção aplicada · backup criado"); }
+});
+
+function openDiff(c){
+  diffKey = `${c.system}|${c.target}`;
+  $("#diff-target").textContent = `${c.system} · ${c.target}`;
+  $("#diff-body").innerHTML = esc(DIFFS[diffKey]||"sem diff para este item").replace(/^(\+.*)$/gm,'<span class="add">$1</span>').replace(/^(\-.*)$/gm,'<span class="del">$1</span>').replace(/^(@@.*)$/gm,'<span class="hunk">$1</span>');
+  $("#btn-apply-diff").disabled = !c.safe;
+  $("#overlay").classList.add("open");
+}
+function closeDiff(){ $("#overlay").classList.remove("open"); diffKey=null; }
+$("#btn-close-diff").onclick = closeDiff;
+$("#overlay").addEventListener("click",e=>{ if(e.target===$("#overlay")) closeDiff(); });
+$("#btn-apply-diff").onclick = ()=>{
+  const [sys,target] = diffKey.split("|");
+  const c = checks.find(x=>x.system===sys && x.target===target);
+  applySafeFix(c); closeDiff(); toast("diff aplicado · backup .bak.20270101-143220");
+};
+$("#btn-diffs").onclick = ()=>{
+  const first = checks.find(c=>DIFFS[`${c.system}|${c.target}`] && c.status!=="OK");
+  if(first) openDiff(first); else toast("sem diffs pendentes");
+};
+$("#btn-fix").onclick = ()=>{
+  log("Executing Auto-Remediation (--fix) · somente itens seguros", "cy");
+  checks.filter(c=>c.safe && c.status!=="OK").forEach(applySafeFix);
+  finishDoctor(); toast("correções seguras aplicadas · itens INFO/manual preservados");
+};
+$("#btn-copy").onclick = ()=>{
+  const txt = checks.map(c=>`${c.status.padEnd(5)} ${c.system} ${c.target}${c.fix?" :: "+c.fix:""}`).join("\n");
+  (navigator.clipboard?.writeText(txt) || Promise.resolve()).then(()=>toast("relatório copiado"));
+};
+$("#btn-replay").onclick = resetDoctor;
+$("#chips").addEventListener("click",e=>{
+  const chip=e.target.closest(".chip"); if(!chip) return;
+  filter=chip.dataset.f; document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c===chip)); render();
+});
+$("#q").addEventListener("input",e=>{ query=e.target.value.toLowerCase(); render(); });
+$("#btn-log-toggle").onclick = e=>{
+  const l=$("#log"); const hidden=l.style.display==="none";
+  l.style.display=hidden?"block":"none"; e.target.textContent=hidden?"recolher":"expandir";
+};
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") closeDiff();
+  if($("#overlay").classList.contains("open")) return;
+  if(e.key==="/"){ e.preventDefault(); $("#q").focus(); }
+  if(e.key==="w"){ filter=filter==="issues"?"all":"issues"; document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c.dataset.f===filter)); render(); }
+  if(e.key==="d"){ const c=checks.find(x=>DIFFS[`${x.system}|${x.target}`] && x.status!=="OK"); if(c) openDiff(c); }
+});
+
+/* ---------------- run view ---------------- */
+const STEPS = [
+  ["providers","Fase 0 · mise/Node default + OpenCode CLI v2", "3/3 ok"],
+  ["winget","Pacotes winget declarados", "58/58 ok"],
+  ["npm","Globals npm @latest (%APPDATA%\\npm)", "12/12 ok"],
+  ["shell","Env vars, diretórios ACL, .bashrc / perfil pwsh", "2 skips (idempotente)"],
+  ["skills","10 skills OpenCode (frontmatter validado)", "10/10 ok"],
+  ["tweaks","8 registry tweaks + fontes", "8/8 ok"]
+];
+let dry=false, runTimer=null;
+
+function resetRun(){
+  clearInterval(runTimer); $("#r-log").innerHTML=""; dry=false; $("#btn-dry").textContent="Alternar --dry-run";
+  $("#r-mode").textContent="modo: convergir";
+  $("#steps").innerHTML = STEPS.map((s,i)=>`<div class="step" id="st-${i}">
+    <div class="ic">·</div><div><div>${esc(s[1])}</div><div class="prog"><i></i></div></div>
+    <div class="meta">${esc(s[2])}</div></div>`).join("");
+  log("Executing profile: run windows"+(dry?" --dry-run":""), "cy", "#r-log");
+  let i=0;
+  runTimer=setInterval(()=>{
+    if(i>=STEPS.length){ clearInterval(runTimer); $("#run-title").textContent="Profile converged · 0 erros"; return; }
+    const el=$("#st-"+i), ic=el.querySelector(".ic"), bar=el.querySelector(".prog>i");
+    el.className="step active"; ic.textContent="⠋";
+    log(`▸ ${STEPS[i][0]}: ${STEPS[i][1]}`, "cy", "#r-log");
+    let p=0;
+    const t=setInterval(()=>{
+      p+=34; bar.style.width=Math.min(p,100)+"%";
+      if(p>=100){ clearInterval(t); el.className="step done"; ic.textContent="✔";
+        log(`  ✔ ${STEPS[i][0]} · ${dry?"preview (sem mutação)":STEPS[i][2]}`, "ok", "#r-log");
+        $("#r-done").textContent=+ $("#r-done").textContent+1;
+        $("#r-progress").style.width=((i+1)/STEPS.length*100)+"%";
+        i++;
+      }
+    },120);
+  }, 480);
+}
+$("#btn-run-replay").onclick=resetRun;
+$("#btn-dry").onclick=()=>{
+  dry=!dry; $("#btn-dry").textContent=dry?"--dry-run: ON (clique para desligar)":"Alternar --dry-run";
+  $("#r-mode").textContent=dry?"modo: dry-run (preview)":"modo: convergir"; resetRun();
+};
+$("#tab-doctor").onclick=()=>{ $("#tab-doctor").classList.add("active"); $("#tab-run").classList.remove("active"); $("#view-doctor").style.display=""; $("#view-run").style.display="none"; };
+$("#tab-run").onclick=()=>{ $("#tab-run").classList.add("active"); $("#tab-doctor").classList.remove("active"); $("#view-run").style.display=""; $("#view-doctor").style.display="none"; resetRun(); };
+
+resetDoctor();
+</script>
+</body>
+</html>
