@@ -23,8 +23,8 @@ No Linux, comandos específicos de Windows (como `run winget`, `run tweaks`, `ru
 # Apenas pacotes do sistema via APT (curl, git, ripgrep, fzf, jq, rsync, tree, etc.)
 envctl run apt
 
-# Apenas runtimes gerenciados pelo mise (Node.js LTS)
-envctl run mise
+# Apenas pacotes npm globais (latest; Node vem do bootstrap/pacman, mise é por projeto)
+envctl run npm
 
 # Apenas configurações de shell (.bashrc, aliases, git configs)
 envctl run shell
@@ -98,4 +98,4 @@ ssh minha-vps 'nohup opencode run "Executar testes de carga no endpoint /api/v1/
 ```
 
 ### 3. Automação de Browser Headless no Linux:
-O `envctl` instala o runtime `bun` (`bunx`), o `playwright-cli` (via mise/npm, wrapper `pw`, com browsers próprios em `~/.cache/ms-playwright`) e provisiona o MCP `chrome-devtools` (`enabled: false` — ative por sessão via `/mcp`). O agente usa o MCP para o interativo e o CLI no shell para fluxos determinísticos (headless, sem display).
+O `envctl` instala o runtime `bun` (`bunx`), o `playwright-cli` (via npm global, wrapper `pw`, com browsers próprios em `~/.cache/ms-playwright`) e provisiona o MCP `chrome-devtools` (`enabled: false` — ative por sessão via `/mcp`). O agente usa o MCP para o interativo e o CLI no shell para fluxos determinísticos (headless, sem display).

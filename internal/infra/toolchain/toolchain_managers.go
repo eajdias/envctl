@@ -2,8 +2,11 @@ package toolchain
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -37,7 +40,13 @@ func (p *PipManager) Type() entity.PackageType {
 
 func (p *PipManager) IsAvailable(ctx context.Context) bool {
 	// uv-only: without it there is no PEP 668-safe install path, so report
-	// unavailable (fail closed) instead of falling back to raw pip.
+	// unavailable (fail closed) instead of falling back to raw pip. A uv
+	// installed moments ago by winget is invisible to this process's PATH
+	// until refreshed from the registry.
+	if executil.ExecTool(ctx, "uv", "--version").Run() == nil {
+		return true
+	}
+	executil.RefreshWindowsPath(ctx)
 	return executil.ExecTool(ctx, "uv", "--version").Run() == nil
 }
 
@@ -100,4 +109,124 @@ func (p *PipManager) ListInstalled(ctx context.Context) ([]entity.Package, error
 		}
 	}
 	return pkgs, nil
+}
+
+// NpmManager installs global npm packages with the system Node's own npm.
+// Globals therefore live in npm's default prefix (%APPDATA%\npm on Windows),
+// which survives Node updates; mise owns only per-project pinning and never
+// global npm packages on Windows. On Linux a user-local prefix is pinned
+// because distro npm resolves the global prefix to a root-owned directory.
+type NpmManager struct{}
+
+func NewNpmManager() repository.PackageManager {
+	return &NpmManager{}
+}
+
+func (n *NpmManager) Type() entity.PackageType {
+	return entity.PackageTypeNpm
+}
+
+func (n *NpmManager) IsAvailable(ctx context.Context) bool {
+	if executil.ExecTool(ctx, "npm", "-v").Run() == nil {
+		return true
+	}
+	// Node installed moments ago via winget is invisible to this process's
+	// PATH until refreshed from the registry (see RefreshWindowsPath).
+	executil.RefreshWindowsPath(ctx)
+	return executil.ExecTool(ctx, "npm", "-v").Run() == nil
+}
+
+func (n *NpmManager) IsInstalled(ctx context.Context, pkg entity.Package) (bool, string, error) {
+	if pkg.CheckCommand != "" {
+		if out, ok := executil.ProbeCheckCommand(ctx, pkg.CheckCommand); ok {
+			return true, out, nil
+		}
+	}
+	cmd := executil.ExecTool(ctx, "npm", "list", "-g", "--depth=0", pkg.ID)
+	out, err := cmd.CombinedOutput()
+	if err == nil && npmGlobalInstalled(string(out), pkg.ID) {
+		return true, "installed globally via npm", nil
+	}
+	return false, "", nil
+}
+
+func (n *NpmManager) Install(ctx context.Context, pkg entity.Package) error {
+	prefix := ""
+	if runtime.GOOS != "windows" {
+		var err error
+		if prefix, err = npmUserLocalPrefix(); err != nil {
+			return err
+		}
+	}
+	// #nosec G204 -- pkg.ID comes from the embedded manifest, never from user input.
+	cmd := executil.ExecTool(ctx, "npm", npmInstallArgs(pkg.ID, runtime.GOOS, prefix)...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("npm install -g %s failed: %s (%w)", pkg.ID, string(out), err)
+	}
+	return nil
+}
+
+func (n *NpmManager) ListInstalled(ctx context.Context) ([]entity.Package, error) {
+	cmd := executil.ExecTool(ctx, "npm", "list", "-g", "--depth=0", "--json")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, err
+	}
+	var parsed struct {
+		Dependencies map[string]struct {
+			Version string `json:"version"`
+		} `json:"dependencies"`
+	}
+	if err := json.Unmarshal(out, &parsed); err != nil {
+		return nil, err
+	}
+	var pkgs []entity.Package
+	for name, dep := range parsed.Dependencies {
+		pkgs = append(pkgs, entity.Package{
+			ID:      name,
+			Name:    name,
+			Version: dep.Version,
+			Type:    entity.PackageTypeNpm,
+			Status:  entity.StatusInstalled,
+		})
+	}
+	return pkgs, nil
+}
+
+// npmInstallArgs builds the global install argv for an OS: a pinned
+// user-local prefix off Windows, the npm default prefix on Windows.
+func npmInstallArgs(id, goos, prefix string) []string {
+	args := []string{"install", "-g"}
+	if goos != "windows" && prefix != "" {
+		args = append(args, "--prefix", prefix)
+	}
+	return append(args, id)
+}
+
+// npmGlobalInstalled reports whether `npm list -g` output carries id@<version>
+// at a line start (tree glyphs stripped), so a scoped sibling
+// ("@foo/prettier@1") never satisfies a bare "prettier" probe.
+func npmGlobalInstalled(out, id string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		trimmed := strings.TrimLeft(strings.TrimSpace(line), "├└│─+` ")
+		if strings.HasPrefix(trimmed, id+"@") {
+			return true
+		}
+	}
+	return false
+}
+
+// npmUserLocalPrefix returns ~/.local, creating it when missing, so global
+// installs land in a user-writable prefix.
+func npmUserLocalPrefix() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return "", fmt.Errorf("cannot resolve user home directory")
+	}
+	prefix := filepath.Join(home, ".local")
+	if err := os.MkdirAll(prefix, 0o750); err != nil {
+		return "", err
+	}
+	return prefix, nil
 }

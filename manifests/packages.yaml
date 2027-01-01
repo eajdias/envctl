@@ -217,54 +217,59 @@ packages:
     category: runtimes
     check_command: go version
 
-  - id: Python.Python.3.14
-    name: Python 3.14 Runtime
+  - id: OpenJS.NodeJS
+    name: Node.js (latest, via winget; npm globals in %APPDATA%\npm)
+    type: winget
+    os: windows
+    category: runtimes
+    check_command: node -v
+
+  - id: Python.Python.3.15
+    name: Python 3.15 Runtime (latest minor via winget)
     type: winget
     os: windows
     category: runtimes
     check_command: python --version
 
   # ============================================================================
-  # mise toolchain: runtimes & npm-backed globals (single manager)
+  # npm globals (all OS): the system Node's npm, latest. Windows uses the
+  # default prefix (%APPDATA%\npm); Linux pins --prefix ~/.local in the
+  # manager. Node itself is OS-owned: winget OpenJS.NodeJS (Windows),
+  # official tarball into ~/.local (Debian/Ubuntu bootstrap), pacman (Arch).
+  # mise is per-project pinning only everywhere — no global `mise use -g`.
   # ============================================================================
-  - id: node@24.19.0
-    name: Node.js LTS (via mise)
-    type: mise
-    category: mise
-    check_command: node -v
-    os: windows,debian,ubuntu
-
-  - id: npm:pnpm
+  - id: pnpm
     name: pnpm Fast Disk-Efficient Package Manager
-    type: mise
-    category: mise
+    type: npm
+    category: npm
     check_command: pnpm -v
     os: windows,debian,ubuntu
 
-  - id: "npm:@playwright/cli"
+  - id: "@playwright/cli"
     name: Playwright CLI for coding agents (token-efficient browser automation)
-    type: mise
+    type: npm
     category: cli-tools
     check_command: playwright-cli --version
+    os: windows,debian,ubuntu,arch,cachyos
 
-  - id: npm:typescript
+  - id: typescript
     name: TypeScript compiler (tsc) for local type checks
-    type: mise
-    category: mise
+    type: npm
+    category: npm
     check_command: tsc --version
     os: windows,debian,ubuntu
 
-  - id: npm:prettier
+  - id: prettier
     name: Prettier formatter for local format checks
-    type: mise
-    category: mise
+    type: npm
+    category: npm
     check_command: prettier --version
     os: windows,debian,ubuntu
 
-  - id: npm:@taplo/cli
+  - id: "@taplo/cli"
     name: Taplo (TOML formatter/linter)
-    type: mise
-    category: mise
+    type: npm
+    category: npm
     os: windows,debian,ubuntu
     check_command: taplo --version
 

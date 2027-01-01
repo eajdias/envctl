@@ -109,7 +109,7 @@ func (uc *DoctorAuditUseCase) auditPyLauncherDefault(ctx context.Context, addDia
 		"Environment",
 		"py launcher default",
 		"py default is a free-threaded (t) build — C-extension imports crash while pip metadata stays green",
-		`pin %LOCALAPPDATA%\py.ini [defaults] python=3.14, then open a new shell`,
+		`pin %LOCALAPPDATA%\py.ini [defaults] python=3.15, then open a new shell`,
 	))
 }
 
@@ -178,10 +178,42 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 					addDiag(entity.Warn(
 						"Environment",
 						"PATH (mise shims)",
-						"mise shims dir is not on PATH — mise-managed binaries (node, pnpm, prettier, LSP servers) do not resolve by bare name",
+						"mise shims dir is not on PATH — per-project mise tools (.mise.toml) do not resolve by bare name",
 						"run 'envctl run shell' to prepend the mise shims dir to the user PATH",
 					))
 				}
+			}
+		}
+	}
+
+	// 1.5c. Audit the npm global dir on PATH (Windows only): the system
+	// Node's default prefix (%APPDATA%\npm) is where `type: npm` globals
+	// live; without it they exist on disk but never resolve by bare name.
+	if runtime.GOOS == "windows" {
+		npmDir := ""
+		if appData := os.Getenv("APPDATA"); appData != "" {
+			npmDir = filepath.Join(appData, "npm")
+		} else if homeDir, err := uc.fsManager.ExpandUserPath("~"); err == nil && homeDir != "" {
+			npmDir = filepath.Join(homeDir, "AppData", "Roaming", "npm")
+		}
+		if npmDir != "" {
+			onPath := false
+			if pathVal, err := uc.envManager.GetEnvVar("User", "Path"); err == nil {
+				onPath = pathListsDir(pathVal, ';', npmDir, true)
+			}
+			if onPath {
+				addDiag(entity.OK(
+					"Environment",
+					"PATH (npm globals)",
+					"npm global dir is on PATH (npm-global tools resolve)",
+				))
+			} else {
+				addDiag(entity.Warn(
+					"Environment",
+					"PATH (npm globals)",
+					"npm global dir is not on PATH — npm-global tools (tsc, prettier, playwright-cli) do not resolve by bare name",
+					"run 'envctl run shell' to prepend the npm global dir to the user PATH",
+				))
 			}
 		}
 	}

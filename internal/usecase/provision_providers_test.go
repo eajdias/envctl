@@ -176,13 +176,13 @@ func TestProviderCLIsAreInstallable(t *testing.T) {
 		if tool.name == "" || tool.binary == "" {
 			t.Errorf("provider entry is incomplete: %+v", tool)
 		}
-		if tool.npmPkg == "" && tool.windowsInstaller == "" && tool.installer == "" {
+		if tool.windowsInstaller == "" && tool.installer == "" {
 			t.Errorf("%s has no install path at all", tool.name)
 		}
-		if onWindows && tool.npmPkg == "" && tool.windowsInstaller == "" {
+		if onWindows && tool.windowsInstaller == "" {
 			t.Errorf("%s has no Windows install path", tool.name)
 		}
-		if !onWindows && tool.npmPkg == "" && tool.installer == "" {
+		if !onWindows && tool.installer == "" {
 			t.Errorf("%s has no Linux install path", tool.name)
 		}
 	}

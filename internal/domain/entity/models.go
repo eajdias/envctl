@@ -7,7 +7,7 @@ type PackageType string
 
 const (
 	PackageTypeWinget PackageType = "winget"
-	PackageTypeMise   PackageType = "mise"
+	PackageTypeNpm    PackageType = "npm"
 	PackageTypePip    PackageType = "pip"
 	PackageTypeApt    PackageType = "apt"
 	PackageTypePacman PackageType = "pacman"

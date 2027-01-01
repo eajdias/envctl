@@ -67,11 +67,16 @@ func (w *wingetManager) Install(ctx context.Context, pkg entity.Package) error {
 	if err != nil {
 		// Check if it failed because it is already installed
 		if strings.Contains(string(output), "already installed") || strings.Contains(string(output), "No newer package versions") {
+			executil.RefreshWindowsPath(ctx)
 			return nil
 		}
 		return fmt.Errorf("winget install %s failed: %s (%w)", pkg.ID, string(output), err)
 	}
 
+	// A just-installed package may have extended PATH in the registry
+	// (Node, Python, uv); reload it so later steps in this same process
+	// resolve the new binaries by bare name.
+	executil.RefreshWindowsPath(ctx)
 	return nil
 }
 

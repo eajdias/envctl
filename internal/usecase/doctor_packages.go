@@ -207,7 +207,7 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 			desc string
 		}{
 			{"mise", "mise dev-tool manager"},
-			{"node", "Node.js (via mise)"},
+			{"node", "Node.js (latest, tarball oficial)"},
 			{"opencode", "OpenCode CLI"},
 			{"gh", "GitHub CLI"},
 			{"delta", "git-delta pager"},

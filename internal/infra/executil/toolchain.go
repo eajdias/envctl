@@ -20,6 +20,7 @@ func ToolchainDirs(home string) []string {
 		filepath.Join(home, ".opencode", "bin"),
 		filepath.Join(home, ".local", "bin"),
 		filepath.Join(home, ".local", "share", "mise", "shims"),
+		filepath.Join(home, ".local", "go", "bin"),
 		filepath.Join(home, "go", "bin"),
 	}
 }
@@ -35,17 +36,24 @@ func MiseShimDir(home string) string {
 	return filepath.Join(home, ".local", "share", "mise", "shims")
 }
 
-// VoltaBinDir locates the legacy Volta shim directory from the pre-mise
-// toolchain era. Volta shims shadow mise shims on PATH, so the legacy sweep
-// archives them once the mise shim for the same binary exists.
-func VoltaBinDir(home string) string {
-	if runtime.GOOS == "windows" {
-		if localApp := os.Getenv("LOCALAPPDATA"); localApp != "" {
-			return filepath.Join(localApp, "Volta", "bin")
-		}
-		return ""
+// RefreshWindowsPath reloads the current process PATH from the Windows
+// registry (Machine then User). A winget install performed by this very
+// process updates the registry but not the already-running process's
+// environment, so anything installed moments ago (Node, uv) would still
+// fail LookPath until envctl exits. No-op outside Windows; a failed probe
+// keeps the existing PATH untouched.
+func RefreshWindowsPath(ctx context.Context) {
+	if runtime.GOOS != "windows" {
+		return
 	}
-	return filepath.Join(home, ".volta", "bin")
+	script := `$m=[Environment]::GetEnvironmentVariable('Path','Machine'); $u=[Environment]::GetEnvironmentVariable('Path','User'); if ($u) { "$m;$u" } else { $m }`
+	out, err := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script).Output()
+	if err != nil {
+		return
+	}
+	if refreshed := strings.TrimSpace(string(out)); refreshed != "" {
+		_ = os.Setenv("PATH", refreshed)
+	}
 }
 
 // ToolchainPath joins ToolchainDirs with the process PATH.

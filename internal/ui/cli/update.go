@@ -23,14 +23,16 @@ func runUpdateCommand() *cobra.Command {
 		Use:   "update",
 		Short: "Update the global toolchain envctl provisions (Node/npm, Python and Go tools)",
 		Long: "Updates the global tools the manifests install through a user-local mechanism:\n" +
-			"mise runtimes, npm globals, uv-managed Python tools and go-installed tools.\n\n" +
+			"npm globals and uv-managed Python tools.\n\n" +
 			"Applies without prompting: every one of those is user-local, needs no sudo and is\n" +
 			"reversible, and the report records the previous version. Use --dry-run to preview.\n\n" +
-			"OS package managers are deliberately NOT automated. Upgrading a subset through\n" +
-			"pacman is a partial upgrade, which Arch forbids; apt and winget follow the system\n" +
-			"update instead. Tools installed by the bootstrap rather than the manifests\n" +
-			"(golangci-lint, go, gh, yq, delta, fd, fzf) are out of scope for the same reason:\n" +
-			"golangci-lint installs through curl|sh and the rest belong to the OS.",
+			"With --only winget, envctl additionally upgrades the winget packages the\n" +
+			"manifests declare (one --id at a time, never --all). apt and pacman are\n" +
+			"deliberately NOT automated: upgrading a subset through pacman is a partial\n" +
+			"upgrade, which Arch forbids. Tools installed by the bootstrap rather than\n" +
+			"the manifests (golangci-lint, go, gh, yq, delta, fd, fzf) are out of scope\n" +
+			"for the same reason: golangci-lint installs through curl|sh and the rest\n" +
+			"belong to the OS.",
 		Run: func(cmd *cobra.Command, args []string) {
 			PrintBanner()
 			runUpdateProvisioning(flags)
@@ -38,7 +40,7 @@ func runUpdateCommand() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&flags.dryRun, "dry-run", false, "Print the command each update would run and change nothing")
 	cmd.Flags().BoolVar(&flags.list, "list", false, "List the automatable inventory without querying any registry")
-	cmd.Flags().StringVar(&flags.only, "only", "", "Narrow to one group: mise, npm, uv or go")
+	cmd.Flags().StringVar(&flags.only, "only", "", "Narrow to one group: npm, uv or winget")
 	return cmd
 }
 
@@ -55,10 +57,10 @@ func runUpdateProvisioning(flags updateFlags) {
 	if flags.only != "" {
 		group := usecase.UpdateGroup(flags.only)
 		switch group {
-		case usecase.GroupMise, usecase.GroupUV:
+		case usecase.GroupNpm, usecase.GroupUV, usecase.GroupWinget:
 			opts.Only = group
 		default:
-			pterm.Error.Printf("  • unknown group %q: use mise or uv\n", flags.only)
+			pterm.Error.Printf("  • unknown group %q: use npm, uv or winget\n", flags.only)
 			return
 		}
 	}
@@ -104,7 +106,7 @@ func printUpdateInventory(result *usecase.UpdateResult) {
 	for _, c := range result.Planned {
 		byGroup[c.Group] = append(byGroup[c.Group], c)
 	}
-	for _, group := range []usecase.UpdateGroup{usecase.GroupMise, usecase.GroupUV} {
+	for _, group := range []usecase.UpdateGroup{usecase.GroupNpm, usecase.GroupUV, usecase.GroupWinget} {
 		items := byGroup[group]
 		if len(items) == 0 {
 			continue
@@ -129,6 +131,6 @@ func printUpdateOutcomes(result *usecase.UpdateResult) {
 	for _, o := range result.Failed {
 		pterm.Error.Println(fmt.Sprintf("  • %-30s FAILED: %s", o.ID, strings.TrimSpace(o.Detail)))
 	}
-	pterm.Info.Printf("  • updated %d, current %d, skipped %d, failed %d (OS packages are never automated)\n",
+	pterm.Info.Printf("  • updated %d, current %d, skipped %d, failed %d (winget runs only with --only winget)\n",
 		len(result.Applied), len(result.Current), len(result.Skipped), len(result.Failed))
 }

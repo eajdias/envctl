@@ -20,9 +20,10 @@ import (
 // toolchains or configs, make sure the agent CLIs themselves are present and
 // current, so a fresh machine can reach the agents without a manual step.
 //
-// Policy per tool, learned from the machines this runs on: anything npm owns
-// is installed and updated through npm (it resolves the npm latest, so
-// "outdated" and "missing" are the same command). A binary owned by the OS is
+// Policy per tool, learned from the machines this runs on: every provider
+// here ships its own installer (official zip/script, refreshed within its
+// major). Node is the system runtime: winget latest on Windows, mise's
+// manifest pin on Linux, pacman on Arch. A binary owned by the OS is
 // authoritative: on Arch, an envctl-owned user copy is archived so pacman keeps
 // ownership; on Ubuntu/Debian, a legacy system v1 is the one deliberate
 // exception because it cannot load the V2-native config.
@@ -138,6 +139,21 @@ curl -fsSL https://opencode.ai/v2/install | bash`
 // the lines the legacy shell installer wrote.
 const openCodePathDir = "$HOME/.opencode/bin"
 
+// nodeLinuxTarballInstaller installs the latest official Node into ~/.local
+// (the tarball's bin/lib layout lands under the prefix), so node/npm resolve
+// from ~/.local/bin — already a ToolchainDirs entry. Mirrored by the Linux
+// bootstrap step, same as the browse installer pair.
+const nodeLinuxTarballInstaller = `set -e
+ARCH=$(uname -m); case "$ARCH" in x86_64|amd64) NODE_ARCH=x64;; aarch64|arm64) NODE_ARCH=arm64;; *) echo "Unsupported arch: $ARCH"; exit 1;; esac
+VER=$(curl -fsSL https://nodejs.org/dist/index.json | sed -n 's/.*"version":"v\([0-9][^"]*\)".*/\1/p' | head -1)
+[ -n "$VER" ] || { echo "could not resolve the latest Node version"; exit 1; }
+curl -fsSL "https://nodejs.org/dist/v${VER}/node-v${VER}-linux-${NODE_ARCH}.tar.gz" -o /tmp/envctl-node.tgz
+mkdir -p "$HOME/.local"
+tar -xzf /tmp/envctl-node.tgz -C "$HOME/.local" --strip-components=1
+rm -f /tmp/envctl-node.tgz
+export PATH="$HOME/.local/bin:$PATH"
+node --version`
+
 // standaloneProviderCanReplace reports whether envctl may replace a standalone
 // binary. User-local installs are owned by envctl. A system-owned binary is
 // normally left alone, except on hosts without a pacman-owned opencode:
@@ -151,9 +167,8 @@ func standaloneProviderCanReplace(source string, pacmanOwns bool) bool {
 type providerCLI struct {
 	name             string // human name for diagnostics
 	binary           string // binary that must resolve on PATH
-	npmPkg           string // npm package name, installed via mise (npm: backend); empty when the tool has its own installer
-	windowsInstaller string // PowerShell installer used on Windows when there is no npm package
-	installer        string // shell installer used on Linux when there is no npm package
+	windowsInstaller string // PowerShell installer used on Windows
+	installer        string // shell installer used on Linux
 	requiredMajor    int    // minimum compatible major version, zero when unconstrained
 }
 
@@ -209,21 +224,13 @@ func (uc *ProvisionProvidersUseCase) Execute(ctx context.Context) ([]entity.Diag
 
 	miseReady := uc.ensureMise(ctx, add)
 	if !miseReady {
-		// Standalone providers do not depend on mise (notably OpenCode's
-		// official Linux installer), so still converge them when the npm-backed
-		// provider path is unavailable.
+		// Providers ship standalone installers and do not depend on mise
+		// (notably OpenCode's official Linux installer), so still converge
+		// them. Node is ensured independently: via winget on Windows, where
+		// the browse provider's npm step needs it.
+		uc.ensureNodeRuntime(ctx, add)
 		for _, tool := range providerCLIs() {
-			if tool.npmPkg == "" {
-				uc.ensureProviderCLI(ctx, tool, add)
-				continue
-			}
-			if installed := installedVersion(ctx, tool.binary); installed == "" {
-				add(entity.DiagWarning, tool.name,
-					"Not installed and mise/npm are unavailable to install it",
-					"Install mise, then run 'envctl run providers' again")
-			} else {
-				add(entity.DiagOK, tool.name, fmt.Sprintf("v%s available; update requires npm", installed), "")
-			}
+			uc.ensureProviderCLI(ctx, tool, add)
 		}
 		return diags, nil
 	}
@@ -269,43 +276,72 @@ func (uc *ProvisionProvidersUseCase) ensureMise(ctx context.Context, add func(en
 	return true
 }
 
-// ensureNodeRuntime guarantees a default Node for mise to build tool shims on,
-// using the same spec the manifest declares so both stay in step.
+// ensureNodeRuntime guarantees a default Node before the providers run.
+// The global Node is the OS/latest channel on every platform (winget on
+// Windows, official tarball into ~/.local on Linux, pacman on Arch — the
+// Arch branch of Execute returns before this point). mise stays
+// per-project only; no platform gets a global `mise use -g` Node anymore.
 func (uc *ProvisionProvidersUseCase) ensureNodeRuntime(ctx context.Context, add func(entity.DiagnosticStatus, string, string, string)) {
-	spec := uc.manifestNodeSpec()
-	if spec == "" {
-		return
+	switch runtime.GOOS {
+	case "windows":
+		uc.ensureSystemNodeRuntime(ctx, add)
+	case "linux":
+		uc.ensureLinuxNodeRuntime(ctx, add)
 	}
-	if _, err := runWithToolchain(ctx, "mise", "which", "node"); err == nil {
-		return
-	}
-	uc.logInfo("Providers: installing the default Node runtime (%s)", spec)
-	out, err := runWithToolchain(ctx, "mise", "use", "-g", spec)
-	if err != nil {
-		add(entity.DiagWarning, "Node runtime", fmt.Sprintf("mise use -g %s failed: %v (%s)", spec, err, out),
-			"Run 'mise use -g "+spec+"' manually")
-		return
-	}
-	add(entity.DiagOK, "Node runtime", fmt.Sprintf("Installed %s as the default runtime", spec), "")
 }
 
-// manifestNodeSpec returns the Node spec the manifest pins for mise, so phase 0
-// never invents a different one.
-func (uc *ProvisionProvidersUseCase) manifestNodeSpec() string {
-	pkgs, err := uc.manifestRepo.LoadPackages()
+// ensureLinuxNodeRuntime installs the latest official Node tarball when no
+// node resolves. Runs before the providers because browse shells out to npm.
+func (uc *ProvisionProvidersUseCase) ensureLinuxNodeRuntime(ctx context.Context, add func(entity.DiagnosticStatus, string, string, string)) {
+	if installedVersion(ctx, "node") != "" {
+		return
+	}
+	uc.logInfo("Providers: installing the latest Node.js (official tarball into ~/.local)")
+	out, err := runWithToolchain(ctx, "bash", "-lc", nodeLinuxTarballInstaller)
 	if err != nil {
-		return ""
+		add(entity.DiagWarning, "Node runtime", fmt.Sprintf("Node tarball installer failed: %v (%s)", err, out),
+			"Run 'envctl run bootstrap' to install Node, then 'envctl run providers' again")
+		return
 	}
-	for _, p := range pkgs {
-		if p.Type == entity.PackageTypeMise && strings.HasPrefix(p.ID, "node@") {
-			return p.ID
-		}
+	if version := installedVersion(ctx, "node"); version != "" {
+		add(entity.DiagOK, "Node runtime", fmt.Sprintf("Installed Node.js v%s (latest, ~/.local)", version), "")
+		return
 	}
-	return ""
+	add(entity.DiagWarning, "Node runtime", "installer reported success but node does not resolve yet",
+		"Run 'envctl run bootstrap' to verify the Node install")
 }
 
-// ensureProviderCLI installs the CLI when missing and updates it when npm owns
-// it and the registry has moved on; a tool owned by the OS is reported instead.
+// ensureSystemNodeRuntime installs the latest system Node via winget when no
+// node resolves. Runs before the providers because the browse installer
+// shells out to npm; the winget manager refreshes this process's PATH after
+// installing, so the very next steps already see node/npm by bare name.
+func (uc *ProvisionProvidersUseCase) ensureSystemNodeRuntime(ctx context.Context, add func(entity.DiagnosticStatus, string, string, string)) {
+	if installedVersion(ctx, "node") != "" {
+		return
+	}
+	mgr, ok := uc.managers[entity.PackageTypeWinget]
+	if !ok || !mgr.IsAvailable(ctx) {
+		add(entity.DiagWarning, "Node runtime", "node not found and winget is unavailable to install it",
+			"Run 'envctl run winget' to install OpenJS.NodeJS")
+		return
+	}
+	uc.logInfo("Providers: installing the latest Node.js via winget (OpenJS.NodeJS)")
+	if err := mgr.Install(ctx, entity.Package{ID: "OpenJS.NodeJS", Type: entity.PackageTypeWinget}); err != nil {
+		add(entity.DiagWarning, "Node runtime", fmt.Sprintf("winget install OpenJS.NodeJS failed: %v", err),
+			"Run 'envctl run winget' to install OpenJS.NodeJS")
+		return
+	}
+	if version := installedVersion(ctx, "node"); version != "" {
+		add(entity.DiagOK, "Node runtime", fmt.Sprintf("Installed Node.js v%s via winget (latest)", version), "")
+		return
+	}
+	add(entity.DiagWarning, "Node runtime", "winget reported success but node does not resolve yet",
+		"Open a new shell, then run 'envctl run providers' again")
+}
+
+// ensureProviderCLI installs the CLI when missing and updates it through its
+// own installer when the channel has moved on; a tool owned by the OS is
+// reported instead of being shadowed.
 func (uc *ProvisionProvidersUseCase) ensureProviderCLI(ctx context.Context, tool providerCLI, add func(entity.DiagnosticStatus, string, string, string)) {
 	installed := installedVersion(ctx, tool.binary)
 	source := installSource(tool.binary)
@@ -325,22 +361,7 @@ func (uc *ProvisionProvidersUseCase) ensureProviderCLI(ctx context.Context, tool
 	}
 
 	switch {
-	case installed == "" && tool.npmPkg != "":
-		mgr, ok := uc.managers[entity.PackageTypeMise]
-		if !ok {
-			uc.logInfo("Providers: mise manager unavailable for %s", tool.name)
-			add(entity.DiagWarning, tool.name, "Not installed and the mise manager is unavailable",
-				"Run 'mise use -g npm:"+tool.npmPkg+"' manually")
-			return
-		}
-		if err := mgr.Install(ctx, entity.Package{ID: "npm:" + tool.npmPkg, Type: entity.PackageTypeMise}); err != nil {
-			add(entity.DiagWarning, tool.name, fmt.Sprintf("mise install npm:%s failed: %v", tool.npmPkg, err),
-				"Run 'mise use -g npm:"+tool.npmPkg+"' manually")
-			return
-		}
-		add(entity.DiagOK, tool.name, "Installed via mise (npm backend)", "")
-
-	case installed == "" && tool.npmPkg == "":
+	case installed == "":
 		uc.installStandaloneProvider(ctx, tool, add, false)
 
 	case tool.requiredMajor > 0 && !versionMajorAtLeast(installed, tool.requiredMajor):
@@ -357,7 +378,7 @@ func (uc *ProvisionProvidersUseCase) ensureProviderCLI(ctx context.Context, tool
 		uc.logInfo("Providers: upgrading %s to major v%d (%s -> official installer)", tool.name, tool.requiredMajor, installed)
 		uc.installStandaloneProvider(ctx, tool, add, source != sourceSystem)
 
-	case tool.binary == "opencode" && tool.npmPkg == "":
+	case tool.binary == "opencode":
 		// Same major, but the official channel may have moved on within it
 		// (2.0.15 -> 2.0.23). The required-major guard above already passed, so
 		// only a genuine newer minor/patch triggers the standalone installer.
@@ -377,34 +398,8 @@ func (uc *ProvisionProvidersUseCase) ensureProviderCLI(ctx context.Context, tool
 		uc.logInfo("Providers: updating %s %s -> %s", tool.name, installed, latest)
 		uc.installStandaloneProvider(ctx, tool, add, source != sourceSystem)
 
-	case tool.npmPkg != "" && source == sourceEnvctl:
-		latest := npmLatest(ctx, tool.npmPkg)
-		if latest == "" || !versionsDiffer(installed, latest) {
-			add(entity.DiagOK, tool.name, fmt.Sprintf("v%s (mise, current)", installed), "")
-			return
-		}
-		uc.logInfo("Providers: updating %s (%s -> %s)", tool.name, installed, latest)
-		mgr, ok := uc.managers[entity.PackageTypeMise]
-		if !ok {
-			add(entity.DiagWarning, tool.name, fmt.Sprintf("update to v%s skipped: the mise manager is unavailable", latest),
-				"Run 'mise use -g npm:"+tool.npmPkg+"@latest' manually")
-			return
-		}
-		if err := mgr.Install(ctx, entity.Package{ID: "npm:" + tool.npmPkg + "@latest", Type: entity.PackageTypeMise}); err != nil {
-			add(entity.DiagWarning, tool.name, fmt.Sprintf("update to v%s failed: %v", latest, err),
-				"Run 'mise use -g npm:"+tool.npmPkg+"@latest' manually")
-			return
-		}
-		after := installedVersion(ctx, tool.binary)
-		if after == "" || after == installed {
-			// The shim map can lag a beat behind its own install; never claim
-			// "updated X -> X" — report what was asked for instead.
-			after = latest
-		}
-		add(entity.DiagOK, tool.name, fmt.Sprintf("Updated v%s -> v%s via npm", installed, after), "")
-
 	default:
-		// Present but not npm's. Never shadow a package-managed binary: the
+		// Present via its own installer. Never shadow a package-managed binary: the
 		// copy envctl placed would win on PATH and freeze that version.
 		if tool.binary == "opencode" && source != sourceSystem && !uc.ensureOpenCodeShellPath(ctx, tool, add) {
 			return
@@ -601,13 +596,6 @@ func defaultLatestProviderVersion(ctx context.Context, binary string) string {
 	default:
 		return ""
 	}
-}
-
-// providerRuntimePrefix marks manifest ids that pin a runtime version rather
-// than naming a tool. The providers phase owns those (node@24.19.0), and
-// "mise install node@24.19.0@latest" is not a thing you can run.
-func isProviderRuntime(id string) bool {
-	return strings.Contains(id, "@")
 }
 
 // archiveShadowedUserCopies archives every active non-system copy of binary

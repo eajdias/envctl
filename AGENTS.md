@@ -25,7 +25,13 @@ Key entry points: `internal/ui/cli/` (cobra commands `run`, `doctor`,
 - **`docs/doctor-and-idempotency.md`** — what the audit verifies, `--fix`, the
   atomic backup and log conventions.
 - **Phase 0 — `run providers`** — runs first inside `run all` and guarantees mise,
-  a default Node runtime and the OpenCode CLI. It updates what mise
+  a default Node runtime and the OpenCode CLI. On Windows the default Node is
+  the latest system Node via winget (`OpenJS.NodeJS`) and npm globals live in
+  `%APPDATA%\npm` (`type: npm`); mise there is per-project pinning only, never
+  a global `mise use -g` (ADR 0011). On Linux the default Node is the latest
+  official tarball into `~/.local` (ADR 0012); no OS provisions global
+  runtimes through mise anymore.
+  It updates what mise
   owns and keeps OS-owned binaries authoritative: on Arch, stale envctl user-local
   copies are archived and pacman remains the owner; a second copy under
   `~/.local/bin` would otherwise win on PATH and freeze that version. `opencode` is

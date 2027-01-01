@@ -8,30 +8,36 @@ import (
 	"strings"
 
 	"github.com/eajdias/envctl/internal/domain/entity"
+	"github.com/eajdias/envctl/internal/infra/executil"
 )
 
-// UpdateGroup identifies an install mechanism family. Only the families whose
-// updates are user-local, need no sudo and are reversible belong here; the OS
-// package managers deliberately do not, because upgrading a subset through
-// pacman is a partial upgrade and Arch forbids those.
+// UpdateGroup identifies an install mechanism family. npm and uv updates are
+// user-local and reversible; winget joins only as an explicit opt-in
+// (`--only winget`), upgrading envctl-declared IDs one by one. apt/pacman/
+// paru never belong here: upgrading a subset through pacman is a partial
+// upgrade and Arch forbids those.
 type UpdateGroup string
 
 const (
-	GroupMise UpdateGroup = "mise"
-	GroupUV   UpdateGroup = "uv"
+	GroupNpm    UpdateGroup = "npm"
+	GroupUV     UpdateGroup = "uv"
+	GroupWinget UpdateGroup = "winget"
 )
 
-// automatableGroup maps a manifest install type to the group that can update it.
-// A type absent from this map is never automated.
-func automatableGroup(installType entity.PackageType) (UpdateGroup, bool) {
+// automatableGroup maps a manifest install type to the group that can update
+// it. Winget types count only when the caller opted in via --only winget.
+func automatableGroup(installType entity.PackageType, includeWinget bool) (UpdateGroup, bool) {
 	switch installType {
-	case entity.PackageTypeMise:
-		return GroupMise, true
+	case entity.PackageTypeNpm:
+		return GroupNpm, true
 	case entity.PackageTypePip:
 		return GroupUV, true
-	default:
-		return "", false
+	case entity.PackageTypeWinget:
+		if includeWinget {
+			return GroupWinget, true
+		}
 	}
+	return "", false
 }
 
 // withLatestPin appends "@latest" unless the target already carries it.
@@ -48,14 +54,12 @@ func withLatestPin(target string) string {
 func updateCommand(group UpdateGroup, target string) string {
 	pin := withLatestPin(target)
 	switch group {
-	case GroupMise:
-		// Install resolves the version, `use -g` activates it: an install
-		// without the pin leaves an orphan shim (installed, not active, off
-		// PATH — the ssh-manager outage). --yes keeps the aube reputation
-		// gate non-interactive, mirroring MiseManager.Install.
-		return "mise install --yes " + pin + " && mise use -g " + pin
+	case GroupNpm:
+		return "npm install -g " + pin
 	case GroupUV:
 		return "uv tool upgrade " + target
+	case GroupWinget:
+		return "winget upgrade --id " + target + " --exact --accept-package-agreements --accept-source-agreements"
 	default:
 		return ""
 	}
@@ -67,7 +71,10 @@ func updateCommand(group UpdateGroup, target string) string {
 // tests fake the interface.
 type UpdateEnv interface {
 	installedVersion(binary string) string
-	latestVersion(group UpdateGroup, target string) string
+	// latestVersion resolves the newest version of target. installed is the
+	// version Execute already probed for the binary; the winget resolver
+	// needs it to report "current" when winget lists no upgrade row.
+	latestVersion(group UpdateGroup, target, installed string) string
 	applyUpdate(ctx context.Context, group UpdateGroup, target string) (string, error)
 }
 
@@ -84,40 +91,67 @@ func (e *realUpdateEnv) installedVersion(binary string) string {
 	return installedVersion(context.Background(), binary)
 }
 
-func (e *realUpdateEnv) latestVersion(group UpdateGroup, target string) string {
+func (e *realUpdateEnv) latestVersion(group UpdateGroup, target, installed string) string {
 	switch group {
-	case GroupMise:
+	case GroupNpm:
 		return npmLatest(context.Background(), strings.TrimPrefix(target, "npm:"))
 	case GroupUV:
 		return uvToolVersionOf(context.Background(), target)
+	case GroupWinget:
+		out, err := runWithToolchain(context.Background(), "winget", "upgrade", "--id", target, "--exact", "--accept-source-agreements")
+		if err != nil {
+			return ""
+		}
+		if available := wingetAvailableVersion(out, target); available != "" {
+			return available
+		}
+		// The query succeeded but listed no upgrade row: already current.
+		return installed
 	default:
 		return ""
 	}
+}
+
+// wingetAvailableVersion extracts the Available column for id from
+// `winget upgrade` table output. The Id column is a single token; Version
+// and Available follow it, so the parse survives localized headers and
+// multi-word display names without column-position arithmetic.
+func wingetAvailableVersion(out, id string) string {
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		for i, f := range fields {
+			if f == id && i+2 < len(fields) {
+				return fields[i+2]
+			}
+		}
+	}
+	return ""
 }
 
 func (e *realUpdateEnv) applyUpdate(ctx context.Context, group UpdateGroup, target string) (string, error) {
 	var name string
 	var args []string
 	switch group {
-	case GroupMise:
-		// Mirror MiseManager.Install: --yes passes the aube reputation gate
-		// non-interactively, and the `use -g` pin activates the tool (an
-		// install without it leaves an orphan shim off PATH).
-		pinned := withLatestPin(target)
-		if out, err := runWithToolchain(ctx, "mise", "install", "--yes", pinned); err != nil {
-			return strings.TrimSpace(out), err
-		}
-		name, args = "mise", []string{"use", "-g", pinned}
+	case GroupNpm:
+		name, args = "npm", []string{"install", "-g", withLatestPin(target)}
 	case GroupUV:
 		name, args = "uv", []string{"tool", "upgrade", target}
+	case GroupWinget:
+		name, args = "winget", []string{"upgrade", "--id", target, "--exact", "--accept-package-agreements", "--accept-source-agreements"}
 	default:
 		return "", errUnautomatableGroup
 	}
-	return runWithToolchain(ctx, name, args...)
+	out, err := runWithToolchain(ctx, name, args...)
+	if group == GroupWinget && err == nil {
+		// The upgraded runtime (Node, uv, ...) may have extended PATH in the
+		// registry; reload it so later probes resolve the new binary.
+		executil.RefreshWindowsPath(ctx)
+	}
+	return out, err
 }
 
 // errUnautomatableGroup guards a programming error rather than a machine
-// condition: collect() only ever emits the three groups above.
+// condition: collect() only ever emits the groups above.
 var errUnautomatableGroup = errors.New("install group is not automatable")
 
 // UpdateCandidate is one tool that envctl knows how to keep current. Target is
@@ -189,20 +223,16 @@ func NewUpdateUseCase(env UpdateEnv) *UpdateUseCase {
 	return &UpdateUseCase{env: env}
 }
 
-// collect turns manifest entries into the automatable inventory, dropping every
-// OS package manager.
-func (uc *UpdateUseCase) collect(packages []entity.Package) []UpdateCandidate {
+// collect turns manifest entries into the automatable inventory. Winget
+// entries join only when includeWinget is set (the caller opted in via
+// --only winget); apt/pacman/paru never join.
+func (uc *UpdateUseCase) collect(packages []entity.Package, includeWinget bool) []UpdateCandidate {
 	var out []UpdateCandidate
 	seen := map[string]bool{}
 
 	add := func(id, label string, installType entity.PackageType, target, binary string) {
-		group, ok := automatableGroup(installType)
+		group, ok := automatableGroup(installType, includeWinget)
 		if !ok || target == "" || binary == "" || seen[target] {
-			return
-		}
-		// A runtime pin (node@24.19.0) belongs to the providers phase, which
-		// already keeps the agent CLIs current.
-		if group == GroupMise && isProviderRuntime(id) {
 			return
 		}
 		seen[target] = true
@@ -232,7 +262,7 @@ func (uc *UpdateUseCase) collect(packages []entity.Package) []UpdateCandidate {
 func (uc *UpdateUseCase) Execute(ctx context.Context, inv UpdateInventory, opts UpdateOptions) (*UpdateResult, error) {
 	result := &UpdateResult{}
 
-	for _, c := range uc.collect(inv.Packages) {
+	for _, c := range uc.collect(inv.Packages, opts.Only == GroupWinget) {
 		if opts.Only != "" && c.Group != opts.Only {
 			continue
 		}
@@ -258,7 +288,7 @@ func (uc *UpdateUseCase) Execute(ctx context.Context, inv UpdateInventory, opts 
 			})
 			continue
 		}
-		latest := uc.env.latestVersion(c.Group, c.Target)
+		latest := uc.env.latestVersion(c.Group, c.Target, from)
 		if latest == "" {
 			// Without a version to compare against, applying would be a blind
 			// reinstall, so report and move on.

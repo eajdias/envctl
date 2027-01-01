@@ -123,8 +123,28 @@ func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...stri
 				uc.logger.LogIdempotency("Environment", "PATH", false, "~/.local/bin prepended to user PATH")
 			}
 		}
-		// Mise shims must precede ~/.local/bin (ToolchainDirs order): legacy
-		// npm-prefix copies archived by the sweep stay shadowed otherwise.
+		// On Windows, npm globals of the system Node live in %APPDATA%\npm
+		// (the default prefix, which survives Node updates). Guarantee it on
+		// the user PATH instead of depending on the Node installer having
+		// added it; the mise shims prepend below still wins inside projects
+		// that pin their own tools.
+		if runtime.GOOS == "windows" {
+			npmGlobalDir := ""
+			if appData := os.Getenv("APPDATA"); appData != "" {
+				npmGlobalDir = filepath.Join(appData, "npm")
+			} else if home, err := os.UserHomeDir(); err == nil && home != "" {
+				npmGlobalDir = filepath.Join(home, "AppData", "Roaming", "npm")
+			}
+			if npmGlobalDir != "" {
+				if changed, err := uc.envManager.EnsurePathEntry(ctx, npmGlobalDir); err != nil {
+					uc.logger.Warn("Failed to ensure %s on PATH: %v", npmGlobalDir, err)
+				} else if changed {
+					uc.logger.LogIdempotency("Environment", "PATH", false, "npm global dir prepended to user PATH")
+				}
+			}
+		}
+		// Mise shims must precede ~/.local/bin (ToolchainDirs order) so
+		// per-project tool pins win over user-local helpers.
 		// EnsurePathEntry prepends, and this runs after the block above.
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			if shimDir := executil.MiseShimDir(home); shimDir != "" {
