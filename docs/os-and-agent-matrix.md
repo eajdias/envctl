@@ -50,7 +50,8 @@ perfis `run windows`/`run vps`/`run cachyos` (fase 0). `run all` detecta o OS e 
 | Dimensão | Windows 11 | Ubuntu/Debian (inclui Server) | Arch/CachyOS |
 | :--- | :--- | :--- | :--- |
 | Ativação no CLI | `--ui` opt-in (`ENVCTL_UI=auto\|on\|off`) | idem | idem |
-| Day-0 (bootstrap) | gráfico interativo → abre a UI automaticamente; `-NoUI` desliga, `-UINoOpen` imprime URL | headless/SSH → permanece texto; `--no-ui` desliga, `--ui` força | gráfico → abre automaticamente; `--no-ui` desliga |
+| Day-0 (bootstrap) | instala + `doctor --diff` read-only + snapshot; gráfico abre a UI em inspeção (`-NoUI` desliga, `-UINoOpen` imprime URL); provisionar só explícito (`-Command run`/UI) | headless/SSH → texto e encerra; `--no-ui` desliga, `--ui` força; idem read-only | gráfico → UI em inspeção; `--no-ui` desliga; provisionar só explícito (`run ...`/UI) |
+| Snapshot da auditoria | `~/.envctl/audits/audit-<ts>.json` + `latest.json`; `doctor --last` relê sem re-auditar (ADR 0014) | idem | idem |
 | Sem display / SSH | `ssh -L <porta>:127.0.0.1:<porta> <host>` + link one-time (5 min) | idem (Ubuntu Server sempre headless) | idem |
 | Segurança | loopback literal `127.0.0.1`, check-mode + CSRF, undo 3 s, backups `.bak.*` restauráveis | idem | idem |
 | Binário | assets `configs/web/` via `//go:embed all:configs`, `CGO_ENABLED=0` | idem | idem |

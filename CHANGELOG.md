@@ -13,6 +13,29 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.4.0](https://github.com/eajdias/envctl/compare/v2.3.0...v2.4.0) (2027-01-01)
+
+### Added
+
+- **Snapshot persistente da auditoria + `doctor --last`:** toda auditoria
+  concluída (CLI, UI ou `--fix`) grava
+  `~/.envctl/audits/audit-YYYYMMDD-HHMMSS.json` e atualiza `latest.json` com
+  schema versionado (`schema`, `generated_at`, `envctl_version`, `report` com
+  diagnósticos e `diffs` do `--diff`); `envctl doctor --last` reexibe o último
+  snapshot sem re-auditar. Histórico fica disponível para consultas futuras;
+  falha de escrita é WARN de log e não derruba a auditoria. ADR 0014.
+
+### Changed
+
+- **Breaking (Day-0 somente leitura, ADR 0014):** `irm .../bootstrap.ps1 | iex`
+  e `curl .../bootstrap.sh | bash` sem argumentos agora **instalam o envctl,
+  rodam `doctor --diff` read-only, salvam o snapshot em `~/.envctl/audits/` e
+  abrem a UI em modo inspeção em desktop**; **não executam mais `run all`**
+  automaticamente. Provisionar passou a ser explícito: pela UI (check-mode +
+  undo) ou por `envctl run ...` / bootstrap com `-Command run`/`run ...`
+  (Linux). `-NoUI`/`--no-ui`, `-UINoOpen`/`--ui-no-open`, `-DryRun` (só em
+  `run`) preservados; em headless o bootstrap roda o texto read-only e encerra.
+
 ## [2.3.0](https://github.com/eajdias/envctl/compare/v2.2.0...v2.3.0) (2027-01-01)
 
 ### Added

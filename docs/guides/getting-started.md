@@ -45,25 +45,41 @@ irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash
 ```
 
-O script detecta a sua máquina, baixa o programa mais recente, instala e roda o
-**perfil completo do sistema** (`run all`). São muitos pacotes — **pode
-demorar** dependendo da rede e da máquina.
+O script detecta a sua máquina, baixa o programa mais recente, **instala** o
+`envctl` (em `%LOCALAPPDATA%\envctl` no Windows / `~/.local/bin` no Linux, no
+PATH do usuário) e roda a **auditoria read-only** (`doctor --diff`): ele
+**não altera nada no SO** nesse primeiro momento. O relatório é salvo em
+`~/.envctl/audits/` (o último fica em `latest.json`, consultável com
+`envctl doctor --last`) e, em desktop com ambiente gráfico, a **UI abre já em
+modo inspeção**. Para aplicar mudanças use a própria UI (check-mode + undo) ou
+os comandos explícitos de terminal (`envctl run windows` / `run all` / `run
+<parte>`) — nada é provisionado automaticamente.
 
-### Quero só uma parte (sem o perfil completo)
+### Quero aplicar mudanças (provisionar)
 
-Windows:
+Pela UI (recomendado para revisar): abra `envctl doctor --ui`, confira erros e
+avisos, use **Corrigir** (pede confirmação com os comandos exatos, dá 3 s para
+Desfazer e cria backups restauráveis).
+
+Ou pelo terminal, de forma explícita:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Subsystem shell
-# troque "shell" pelo subsistema desejado: shell, skills, providers, pip,
-# winget, tweaks, cleanup… (lista completa no README)
+# Windows — perfil completo ou subsistema específico:
+envctl run windows
+envctl run shell
+# ou pelo bootstrap, forçando o provisionamento:
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Command run -Subsystem shell
 ```
-
-Linux:
 
 ```bash
+# Linux — perfil completo ou subsistema específico:
+envctl run all
+envctl run shell
+# ou pelo bootstrap:
 curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash -s -- run shell
 ```
+
+Use `--dry-run` para ver o que seria feito sem alterar nada.
 
 ## ✅ 2. Deu certo? (verificação em 1 minuto)
 
@@ -85,11 +101,14 @@ O rodapé da tabela mostra a saúde geral: **EXCELLENT** = tudo certo (0 avisos,
 
 A UI viaja dentro do próprio `envctl` (sem npm, sem download extra, sem clonar):
 
-- **Day-0 em Windows 11 / Linux desktop:** o one-liner do bootstrap já abre a UI
-  automaticamente ao final (`-NoUI` no Windows, `--no-ui` no Linux desligam;
-  `-UI`/`--ui` forçam; `-UINoOpen`/`--ui-no-open` só imprimem o link).
+- **Day-0 em Windows 11 / Linux desktop:** o one-liner do bootstrap instala o
+  binário, roda `doctor --diff` (read-only), salva o snapshot em
+  `~/.envctl/audits/` e abre a UI já em modo inspeção (`-NoUI` no Windows,
+  `--no-ui` no Linux desligam; `-UI`/`--ui` forçam; `-UINoOpen`/`--ui-no-open`
+  só imprimem o link). Em servidor/SSH o bootstrap permanece texto e encerra.
 - **Depois, no terminal:** `envctl doctor --ui` (ou `envctl run <parte> --ui`,
-  ex.: `envctl run providers --ui`).
+  ex.: `envctl run providers --ui`), e `envctl doctor --last` para rever o
+  último snapshot salvo sem re-auditar.
 - **Clone direto com Go:** `git clone --depth 1 https://github.com/eajdias/envctl.git && cd envctl && go run ./cmd/envctl doctor --ui`.
 - **A UI abre em modo inspeção (read-only).** Aplicar correções exige confirmar
   os comandos exatos (check-mode), dá 3 segundos para **Desfazer** e só chama os

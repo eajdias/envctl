@@ -24,12 +24,14 @@ irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash
 ```
 
-> **UI local (`--ui`) já vem no binário.** Em desktop com ambiente gráfico, o
-> bootstrap abre a janela automaticamente ao final; use `-NoUI` (Windows) ou
-> `--no-ui` (Linux) para manter só o terminal, ou `-UINoOpen`/`--ui-no-open` para
-> imprimir o link de uso único. Em servidor/SSH o bootstrap permanece headless.
-> Depois, no terminal: `envctl doctor --ui` (ou `envctl run <parte> --ui`).
-> Clone direto com Go também funciona sem instalar nada extra:
+> **Day-0 é somente leitura.** O one-liner instala o `envctl`, roda a auditoria
+> (`doctor --diff`, sem alterar o SO), salva o resultado em `~/.envctl/audits/`
+> (último snapshot consultável por `envctl doctor --last`) e, em desktop com
+> ambiente gráfico, abre a UI já em modo inspeção. **Nada é provisionado
+> automaticamente** — para aplicar use a própria UI (check-mode + undo) ou
+> `envctl run windows` / `envctl run all` explícitos. Em servidor/SSH o
+> bootstrap permanece headless; `-NoUI`/`--no-ui`, `-UINoOpen`/`--ui-no-open`
+> ajustam a UI. Clone direto com Go também funciona sem instalar nada extra:
 > `git clone --depth 1 https://github.com/eajdias/envctl.git && cd envctl && go run ./cmd/envctl doctor --ui`.
 
 
@@ -53,7 +55,7 @@ O envctl transforma o OpenCode local num **orquestrador de frotas**: cada VPS/VM
 
 **Fluxo completo (o agente LLM local já sabe fazer):**
 
-1. **Instalação no Windows (recomendado):** `irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex` → `envctl run windows` (ou `run all`, que detecta o OS) → `envctl doctor` (Day-0 local, idempotente).
+1. **Instalação no Windows (recomendado):** `irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex` (instala + auditoria read-only com snapshot + UI no desktop) → para aplicar, `envctl run windows` (ou `run all`, que detecta o OS) ou pela UI → `envctl doctor` / `doctor --last`.
 2. **Adicionar VPS/VM nova:** peça ao agente para cadastrar a conexão SSH — ele registra seguindo os padrões (ssh-manager + inventário local `~/.config/opencode/extras/ssh_servers.md`, referência `code-playbooks/references/infra.md`) e **roda o envctl na VPS** (`curl -fsSL .../bootstrap.sh | bash` → `envctl run vps`).
 3. **Desktop CachyOS:** `envctl run cachyos` (ou `run all`, que detecta o OS) — perfil completo com gaming + performance.
 4. **Controle:** a VPS passa a ter o próprio OpenCode (plano **Free**) + as mesmas skills; tarefas pesadas podem ser despachadas do local por SSH, mantendo o contexto local enxuto.
@@ -73,8 +75,10 @@ envctl run cachyos      # Desktop CachyOS: pacman/paru + gaming + performance + 
 # Agente — provisiona só o que é dele
 envctl opencode         # OpenCode: opencode.json, plugins, memory seeds, SKILL-INDEX e skills
 
-# Auditoria e diagnóstico de saúde de todo o ecossistema
+# Auditoria e diagnóstico de saúde de todo o ecossistema (read-only; salva snapshot em ~/.envctl/audits/)
 envctl doctor
+envctl doctor --diff     # inclui diffs template↔disco (o bootstrap Day-0 usa isto)
+envctl doctor --last     # reexibe o último snapshot salvo, sem re-auditar
 envctl doctor --ui       # mesma auditoria + janela local (check-mode antes de escrever; Ctrl-C encerra)
 envctl doctor --ui --ui-no-open  # só imprime o link one-time / ssh -L (SSH, servidor)
 

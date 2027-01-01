@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # bootstrap.sh - Universal bootstrap installer for envctl on Linux
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash -s -- run all
-#   curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash -s -- doctor
-#   curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash -s -- doctor --ui
-#   curl -fsSL .../bootstrap.sh | bash -s -- --no-ui   # keep plain terminal on desktops
+#   curl -fsSL .../bootstrap.sh | bash                    # install + read-only doctor --diff (+ UI on desktop)
+#   curl -fsSL .../bootstrap.sh | bash -s -- run all      # explicit provisioning (opt-in)
+#   curl -fsSL .../bootstrap.sh | bash -s -- run shell
+#   curl -fsSL .../bootstrap.sh | bash -s -- doctor --ui
+#   curl -fsSL .../bootstrap.sh | bash -s -- --no-ui      # keep plain terminal on desktops
+#
+# Day-0 default is READ-ONLY: only envctl itself is installed; the audit
+# snapshot is saved under ~/.envctl/audits/ for `envctl doctor --last`.
 #
 # CONTRACT (mirrored in bootstrap.ps1 — keep both in sync):
 #   REPO=eajdias/envctl · VERSION from ${ENVCTL_VERSION:-latest} · asset name
@@ -57,18 +60,30 @@ if [ "$UI_MODE" = "auto" ] && is_interactive_gui; then
 	UI_MODE="on"
 fi
 
-DEFAULT_PROFILE=0
 if [ "${#CMD_ARGS[@]}" -eq 0 ]; then
-	FINAL_ARGS=(run all)
-	DEFAULT_PROFILE=1
+	FINAL_ARGS=(doctor --diff)
 else
 	FINAL_ARGS=("${CMD_ARGS[@]}")
+	if [ "${CMD_ARGS[0]}" = "doctor" ]; then
+		has_diff=0
+		for a in "${CMD_ARGS[@]}"; do
+			[ "$a" = "--diff" ] && has_diff=1
+		done
+		if [ "$has_diff" -eq 0 ]; then
+			FINAL_ARGS+=(--diff)
+		fi
+	fi
 fi
-if [ "${#UI_ARGS[@]}" -gt 0 ]; then
-	FINAL_ARGS+=("${UI_ARGS[@]}")
-elif [ "$UI_MODE" = "on" ]; then
-	FINAL_ARGS+=(--ui)
-fi
+# UI flags only apply to the commands that expose the web console.
+case "${FINAL_ARGS[0]}" in
+doctor | run)
+	if [ "${#UI_ARGS[@]}" -gt 0 ]; then
+		FINAL_ARGS+=("${UI_ARGS[@]}")
+	elif [ "$UI_MODE" = "on" ]; then
+		FINAL_ARGS+=(--ui)
+	fi
+	;;
+esac
 
 if [ "${ENVCTL_BOOTSTRAP_PRINT_ARGS:-0}" = "1" ]; then
 	printf '%s\n' "${FINAL_ARGS[*]}"
@@ -173,11 +188,6 @@ case ":${PATH}:" in
 *) export PATH="${INSTALL_DIR}:${PATH}" ;;
 esac
 
-# 5. Execute envctl (UI auto-enabled on interactive graphical desktops)
+# 5. Execute envctl (doctor --diff by default; UI auto-enabled on GUI desktops)
 echo "[*] Executing: ${TARGET_PATH} ${FINAL_ARGS[*]}"
 "${TARGET_PATH}" "${FINAL_ARGS[@]}"
-if [ "$DEFAULT_PROFILE" -eq 1 ]; then
-	echo ""
-	echo "⚠️  Provisioning complete. Temp files for LLM agents now use /temp (ENVCTL_TEMP)."
-	echo ""
-fi
