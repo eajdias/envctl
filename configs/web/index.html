@@ -62,6 +62,8 @@
   </section>
 
   <section>
+    <div class="disclosure"><span>Backups criados nesta sessão</span><button id="btn-backups" type="button">Ver backups</button></div>
+    <div class="backup-list" id="backups-list"></div>
     <div class="disclosure"><span>Log do terminal</span><button id="btn-log" type="button">Abrir log</button></div>
     <div class="logbox" id="log"></div>
   </section>
@@ -70,8 +72,7 @@
 <main id="view-parts" class="hidden">
   <div class="eyebrow">Guia de provisionamento</div>
   <h1>Aplicar por parte</h1>
-  <p class="lead">Escolha exatamente quais capacidades do envctl rodar. Cada etapa é idempotente e independente.</p>
-  <div id="parts-list"></div>
+  <p class="lead">Rode uma etapa isolada pelo terminal com <code>envctl run &lt;parte&gt; --ui</code>. Ela é idempotente e independente; os eventos aparecem em <strong>run --ui</strong>.</p>
 </main>
 
 <main id="view-run" class="hidden">
@@ -86,6 +87,25 @@
   <span class="spacer"></span>
   <span>Ctrl-C no terminal encerra a janela</span>
 </footer>
+
+<div class="sheet" id="confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="panel">
+    <h3 id="confirm-title">Confirmar mutação (check-mode)</h3>
+    <p id="confirm-desc"></p>
+    <pre id="confirm-cmds"></pre>
+    <div class="actions">
+      <button class="btn small" id="btn-cancel-confirm" type="button">Cancelar [Esc]</button>
+      <button class="btn primary" id="btn-authorize" type="button">Autorizar e aplicar</button>
+    </div>
+  </div>
+</div>
+
+<div class="undo-bar" id="undo-bar">
+  <span id="undo-text">Aplicando em 3s…</span>
+  <button id="btn-undo" type="button">Desfazer</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/app.js"></script>
 </body>

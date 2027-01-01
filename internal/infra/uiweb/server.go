@@ -31,6 +31,7 @@ type Server struct {
 	port      int
 	assets    fs.FS
 	signinURL string
+	mux       *http.ServeMux
 	httpSrv   *http.Server
 
 	mu      sync.Mutex
@@ -64,10 +65,12 @@ func NewServer(p Policy, assets fs.FS) (*Server, error) {
 		port:      port,
 		assets:    assets,
 		signinURL: fmt.Sprintf("http://127.0.0.1:%d/login?code=%s", port, code),
+		mux:       http.NewServeMux(),
 		subs:      make(map[int]chan repository.ProgressEvent),
 	}
+	s.registerBaseRoutes()
 	s.httpSrv = &http.Server{
-		Handler:           s.Handler(),
+		Handler:           s.sec.Middleware(s.mux),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 	return s, nil
@@ -84,13 +87,22 @@ func (s *Server) Close() error { return s.ln.Close() }
 
 // Handler mounts the UI routes behind the security middleware.
 func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", s.handleIndex)
-	mux.HandleFunc("GET /app.css", s.handleAsset("app.css", "text/css; charset=utf-8"))
-	mux.HandleFunc("GET /app.js", s.handleAsset("app.js", "text/javascript; charset=utf-8"))
-	mux.HandleFunc("GET /events", s.handleEvents)
-	mux.HandleFunc("GET /api/state", s.handleState)
-	return s.sec.Middleware(mux)
+	return s.sec.Middleware(s.mux)
+}
+
+// HandleFunc registers an additional route on the server mux. Like the base
+// routes, it is wrapped by the security middleware (session + CSRF) and must
+// be registered before Serve starts.
+func (s *Server) HandleFunc(pattern string, h http.HandlerFunc) {
+	s.mux.HandleFunc(pattern, h)
+}
+
+func (s *Server) registerBaseRoutes() {
+	s.mux.HandleFunc("GET /{$}", s.handleIndex)
+	s.mux.HandleFunc("GET /app.css", s.handleAsset("app.css", "text/css; charset=utf-8"))
+	s.mux.HandleFunc("GET /app.js", s.handleAsset("app.js", "text/javascript; charset=utf-8"))
+	s.mux.HandleFunc("GET /events", s.handleEvents)
+	s.mux.HandleFunc("GET /api/state", s.handleState)
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +156,9 @@ func (s *Server) subscribe() (<-chan repository.ProgressEvent, func()) {
 	}
 	return ch, cancel
 }
+
+// Report implements repository.ProgressReporter by publishing the event.
+func (s *Server) Report(ev repository.ProgressEvent) { s.Publish(ev) }
 
 // Publish records ev in the bounded history and fans it out to subscribers.
 // Slow subscribers drop their oldest buffered event instead of blocking.

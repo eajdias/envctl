@@ -81,13 +81,32 @@ section{margin-top:48px}
 .item-desc{font-size:14px;color:var(--body);margin:0}
 .item-cmd{margin-top:8px;font:12px var(--mono);color:var(--muted)}
 .item-cmd b{color:var(--info);font-weight:500}
+.item-cmd .ok{color:var(--ok)}
 .item-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 
 .disclosure{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--hairline);font-size:14px;color:var(--body)}
 .disclosure button{font-size:13px;color:var(--accent)}
 .disclosure button:hover{text-decoration:underline}
+.backup-list{display:none;padding:4px 0 12px}
+.backup-list.open{display:block}
+.backup-list .backup-row{padding:6px 0;font:12px var(--mono);color:var(--muted);display:flex;gap:12px;align-items:center}
+.backup-list .backup-row code{color:var(--info);word-break:break-all}
+.backup-list .backup-row button{font-size:12px;color:var(--accent);margin-left:auto;white-space:nowrap}
 .logbox{display:none;margin-top:10px;background:var(--subtle);border:1px solid var(--hairline);padding:12px 14px;max-height:220px;overflow:auto;font:12px/1.7 var(--mono);color:var(--body)}
 .logbox.open{display:block}
+
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:40}
+.sheet.open{display:flex}
+.panel{width:min(560px,100%);background:var(--surface);border:1px solid var(--hairline-strong);padding:24px 26px}
+.panel h3{font-size:18px;font-weight:600;margin:0 0 8px}
+.panel p{font-size:14px;color:var(--body);margin:0 0 14px}
+.panel pre{margin:0 0 18px;padding:12px 14px;background:var(--subtle);border:1px solid var(--hairline);font:12px/1.7 var(--mono);color:var(--info);white-space:pre-wrap}
+.panel .actions{display:flex;justify-content:flex-end;gap:10px}
+.undo-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:28px;display:none;align-items:center;gap:18px;padding:11px 16px;background:var(--surface);border:1px solid var(--accent);font:13px var(--mono);z-index:45}
+.undo-bar.open{display:flex}
+.undo-bar button{color:var(--accent);font-weight:600}
+.toast{position:fixed;left:32px;bottom:28px;padding:10px 16px;background:var(--ink);color:var(--canvas);font-size:13px;border-radius:3px;z-index:60;display:none}
+.toast.open{display:block}
 
 footer{max-width:760px;width:100%;margin:0 auto;padding:0 32px 40px;font:12px var(--mono);color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 footer .spacer{flex:1}

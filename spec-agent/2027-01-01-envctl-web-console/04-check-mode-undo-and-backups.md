@@ -12,26 +12,34 @@ Orquestração da sessão UI: executor `doctor` read-only, fila de aprovação c
 ```go
 package usecase
 
-type RepairRequest struct {
-    Codes []string // Diagnostic.Code aprovados pelo operador
+type AuditExecutor interface {
+    Execute(ctx context.Context) (*AuditReport, error) // *DoctorAuditUseCase satisfaz; fakes nos testes
 }
-type UIConsoleUseCase struct { /* DoctorAuditUseCase + mapa code->usecase existente + reporter + filesystem */ }
+type UIConsoleUseCase struct { /* executor de auditoria + repairs map[code]func + reporter + filesystem */ }
 
-func NewUIConsoleUseCase(audit *DoctorAuditUseCase, fs *filesystem.FileSystemManager,
+func NewUIConsoleUseCase(audit AuditExecutor, fs *filesystem.FileSystemManager,
     reporter repository.ProgressReporter, repairs map[string]func(context.Context) error) *UIConsoleUseCase
 
-func (uc *UIConsoleUseCase) Audit(ctx context.Context) (*AuditReport, error) // publica EventDiagnostic; read-only
-func (uc *UIConsoleUseCase) PreviewCommands(codes []string) []string          // "$ envctl run ..." para o check-mode
+func (uc *UIConsoleUseCase) Audit(ctx context.Context) (*AuditReport, error) // EventAuditStart + EventDiagnostic (SuppressDependents); read-only
+func (uc *UIConsoleUseCase) Diagnostics() []entity.Diagnostic                 // cópia do último audit
+func (uc *UIConsoleUseCase) PreviewCommands(codes []string) []string          // "$ envctl run ..." dedup; ignora manual/desconhecido
 func (uc *UIConsoleUseCase) Apply(ctx context.Context, codes []string, undoWindow time.Duration) ([]repository.ProgressEvent, error)
-// Apply: valida que cada código tem PrimaryAction não-vazio e mapa de reparo; publica EventOutcome(changed|ok|skipped);
-// aguarda undoWindow UNLESS cancelado via ctx; só então chama repairs[code](ctx); publica EventBackup por arquivo escrito.
-func (uc *UIConsoleUseCase) Backups() []string                                // .bak.* criados nesta sessão + descobertos no home
+// Apply: valida cada código (Code conhecido, PrimaryAction não-vazio, reparo registrado); aguarda undoWindow
+// (cancelável por ctx ou Undo) antes de qualquer escrita; em seguida chama repairs[code](ctx), drena
+// fs.DrainBackups() e publica EventBackup + EventOutcome(changed|failed); marcador de cancelado = skipped.
+func (uc *UIConsoleUseCase) Undo() bool                                       // cancela Apply pendente na janela
+func (uc *UIConsoleUseCase) Backups() []string                                // .bak.* criados nesta sessão (cópia)
 func (uc *UIConsoleUseCase) RestoreBackup(ctx context.Context, backupPath string) error
-// RestoreBackup: valida que backupPath termina em .bak.<timestamp> (ou .bak.<timestamp>-N),
-// lê o conteúdo, escreve no caminho original via fs.WriteWithBackup (backup do estado atual antes de restaurar).
+// RestoreBackup: valida .bak.<YYYYMMDD-HHMMSS>(-N), lê o backup, escreve no caminho original via
+// fs.WriteWithBackup (novo backup do estado atual) e publica EventBackup.
 ```
-Endpoints HTTP em `handlers.go` (todos atrás do `SecurityMiddleware` da Task 02):
-`GET /api/state` · `POST /api/audit` · `POST /api/preview` · `POST /api/approve` · `POST /api/undo` · `GET /api/backups` · `POST /api/backups/restore` · `POST /api/part/{subsystem}` · `POST /api/dry-run`.
+`filesystem.FileSystemManager` ganhou `recordBackup`/`DrainBackups() []string` (chamado em `WriteWithBackup` e `CopyEmbeddedTree`) para o usecase saber quais `.bak.*` nasceram durante cada reparo.
+
+Endpoints HTTP em `handlers.go` (registrados via `Server.HandleFunc`, todos atrás do middleware da Task 02):
+`GET /api/console` (diagnostics+backups) · `POST /api/audit` · `POST /api/preview` (`{codes}`→`{commands}`) ·
+`POST /api/apply` (`{codes, undo_seconds}`→`{status: applied|undone|failed, events, backups, diagnostics}`) ·
+`POST /api/undo` (`{undone}`) · `POST /api/backups/restore` (`{path}`).
+`POST /api/part/{subsystem}`/`--dry-run` ficam para a Task 05 (eventos de `run --ui`).
 
 **Contrato de não-regressão:** nenhum handler chama `winget`/`pacman`/`WriteFile` diretamente; toda mutação passa por `repairs[code]` (os mesmos usecases que `envctl run <subsistema>` usa) ou `fs.WriteWithBackup`. `INFO`/manual nunca entra em `repairs`; `Apply` recusa com erro se receber código sem `PrimaryAction`.
 
