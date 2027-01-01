@@ -42,6 +42,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Changed
 
+- **Provisioning enxuto (2027-01-01):** `Anysphere.Cursor` (Windows; o
+  `cursor-bin` do Arch permanece) e `Google.Chrome` saíram de
+  `manifests/packages.yaml`; o check `Browser / Google Chrome` do `doctor` foi
+  removido (o MCP `chrome-devtools` não é mais usado — navegação pontual via
+  ferramentas nativas do OpenCode; automação determinística segue com `pw` +
+  Playwright Chromium, cujo check próprio continua).
 - **Windows: Node latest via winget + globals npm fora do mise (ADR 0011):**
   o Node global passa a ser `OpenJS.NodeJS` (canal latest, sem LTS pinado) e
   o Python sobe para o minor mais novo do winget (`Python.Python.3.15`).

@@ -98,4 +98,4 @@ ssh minha-vps 'nohup opencode run "Executar testes de carga no endpoint /api/v1/
 ```
 
 ### 3. Automação de Browser Headless no Linux:
-O `envctl` instala o runtime `bun` (`bunx`), o `playwright-cli` (via npm global, wrapper `pw`, com browsers próprios em `~/.cache/ms-playwright`) e provisiona o MCP `chrome-devtools` (`enabled: false` — ative por sessão via `/mcp`). O agente usa o MCP para o interativo e o CLI no shell para fluxos determinísticos (headless, sem display).
+O `envctl` instala o runtime `bun` (`bunx`) e o `playwright-cli` (via npm global, wrapper `pw`, com browsers próprios em `~/.cache/ms-playwright`) para automação determinística no shell (headless, sem display). O MCP `chrome-devtools` não é mais provisionado (descontinuado em 2027-01-01); navegação pontual usa as ferramentas nativas do OpenCode.
