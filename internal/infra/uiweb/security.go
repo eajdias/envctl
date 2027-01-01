@@ -276,14 +276,14 @@ func (s *Security) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // loopback HTTP only: Secure would block http://127.0.0.1; HttpOnly + SameSite=Strict set.
 		Name:     s.policy.SessionName,
 		Value:    sessionToken,
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 	})
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // readable by design for double-submit CSRF on loopback HTTP; SameSite=Strict set.
 		Name:     s.policy.CSRFName,
 		Value:    csrfToken,
 		Path:     "/",

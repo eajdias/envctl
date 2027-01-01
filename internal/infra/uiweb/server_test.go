@@ -251,7 +251,7 @@ func TestRealWebAssetsArePresentAndCSPCompatible(t *testing.T) {
 			t.Fatalf("app.js missing audit progress hook %q", want)
 		}
 	}
-	if !strings.Contains(string(html), `id="bar"`) {
+	if !strings.Contains(html, `id="bar"`) {
 		t.Fatal("index.html missing #bar progress container")
 	}
 }
@@ -271,7 +271,8 @@ func TestServeShutdownReleasesListener(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Serve did not stop")
 	}
-	if _, err := http.Get("http://" + hostPort(srv) + "/"); err == nil {
+	if resp, err := http.Get("http://" + hostPort(srv) + "/"); err == nil {
+		_ = resp.Body.Close()
 		t.Fatal("server still accepting connections after shutdown")
 	}
 }
