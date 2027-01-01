@@ -109,6 +109,14 @@ A UI viaja dentro do próprio `envctl` (sem npm, sem download extra, sem clonar)
 - **Depois, no terminal:** `envctl doctor --ui` (ou `envctl run <parte> --ui`,
   ex.: `envctl run providers --ui`), e `envctl doctor --last` para rever o
   último snapshot salvo sem re-auditar.
+- **Aba `debloat & otimizações`:** detecta o OS automaticamente e mostra só as
+  opções aplicáveis — Windows: debloat nativo (`envctl run debloat`), tweaks
+  (`envctl run tweaks`) e o extra **Chris Titus Tech WinUtil** (`envctl run
+  winutil`, preset Standard, crédito [ChrisTitusTech/winutil](https://github.com/ChrisTitusTech/winutil));
+  Linux: perfil de performance (`envctl run performance`) e, em Ubuntu/Debian,
+  remoção opt-in de pacotes (`--debloat-only`); todos: limpeza
+  (`envctl run cleanup`). Cada card mostra comando, risco, se exige
+  Administrador e se é script externo/sem undo; executar exige check-mode.
 - **Clone direto com Go:** `git clone --depth 1 https://github.com/eajdias/envctl.git && cd envctl && go run ./cmd/envctl doctor --ui`.
 - **A UI abre em modo inspeção (read-only).** Aplicar correções exige confirmar
   os comandos exatos (check-mode), dá 3 segundos para **Desfazer** e só chama os

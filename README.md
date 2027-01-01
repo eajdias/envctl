@@ -33,6 +33,13 @@ curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | 
 > bootstrap permanece headless; `-NoUI`/`--no-ui`, `-UINoOpen`/`--ui-no-open`
 > ajustam a UI. Clone direto com Go também funciona sem instalar nada extra:
 > `git clone --depth 1 https://github.com/eajdias/envctl.git && cd envctl && go run ./cmd/envctl doctor --ui`.
+>
+> **Debloat & otimizações na UI:** a aba **debloat & otimizações** detecta o OS
+> e lista só as opções aplicáveis — Windows: debloat nativo, tweaks e o extra
+> **Chris Titus Tech WinUtil** (preset Standard, MIT —
+> [ChrisTitusTech/winutil](https://github.com/ChrisTitusTech/winutil)); Linux:
+> perfil de performance e, em Ubuntu/Debian, remoção opt-in de pacotes; todos:
+> limpeza. Nada executa sem confirmação de check-mode.
 
 
 ---
@@ -87,6 +94,13 @@ envctl doctor --fix
 
 # Atualiza o toolchain global (npm, uv tool; winget só com --only winget)
 envctl update            # aplica direto; --dry-run faz o preview, --list só inventaria
+
+# Debloat & otimizações (ou pela aba "debloat & otimizações" da UI, detectada por OS)
+envctl run debloat      # Debloat nativo Windows 11 (opt-in; como Administrador)
+envctl run winutil      # Extra: Chris Titus Tech WinUtil Standard (MIT — github.com/ChrisTitusTech/winutil)
+envctl run performance  # Otimizações de performance (Ubuntu Server 24.04+ / CachyOS)
+envctl run performance --debloat-only  # Remoção opt-in de pacotes (Ubuntu/Debian; destrutivo)
+envctl run cleanup      # Limpeza de temporários e storage dos agentes
 
 # Provisionamento granular por subsistema
 envctl run providers    # Fase 0: Node latest (winget), mise por projeto e o CLI OpenCode pronto e atual

@@ -12,6 +12,7 @@
   <div class="wordmark">env<span>ctl</span></div>
   <nav>
     <button id="tab-doctor" class="active" type="button">doctor --ui</button>
+    <button id="tab-optimizations" type="button">debloat &amp; otimizações</button>
     <button id="tab-parts" type="button">aplicar por parte</button>
     <button id="tab-run" type="button">run --ui</button>
   </nav>
@@ -66,6 +67,18 @@
     <div class="backup-list" id="backups-list"></div>
     <div class="disclosure"><span>Log do terminal</span><button id="btn-log" type="button">Abrir log</button></div>
     <div class="logbox" id="log"></div>
+  </section>
+</main>
+
+<main id="view-optimizations" class="hidden">
+  <div class="eyebrow">Detecção automática do sistema</div>
+  <h1>Debloat &amp; otimizações</h1>
+  <p class="lead">Opções detectadas para o sistema operacional desta máquina. Nada é executado sem sua confirmação (check-mode) — revise o comando e o risco.</p>
+  <p class="meta" id="opt-platform"></p>
+  <div id="optimizations-list"></div>
+  <section>
+    <div class="disclosure"><span>Log do terminal</span><button id="btn-opt-log" type="button">Abrir log</button></div>
+    <div class="logbox" id="opt-log"></div>
   </section>
 </main>
 

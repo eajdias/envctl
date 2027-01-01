@@ -38,6 +38,7 @@ var runTargets = []runTarget{
 	{"gaming", "Provision opt-in gaming stack (Steam, emulators, MangoHud) on Arch/CachyOS", func() { runGamingProvisioning() }},
 	{"extras", "Provision opt-in optional apps (owner preferences; never part of a default run)", func() { runExtrasProvisioning() }},
 	{"debloat", "Apply opt-in Windows 11 debloat (telemetry/privacy registry, gaming visuals, Appx removal, services, startup entries)", func() { runDebloatProvisioning() }},
+	{"winutil", "Run Chris Titus Tech WinUtil Standard preset (external extra debloat, Windows only — github.com/ChrisTitusTech/winutil)", func() { runWinUtilProvisioning() }},
 	{"providers", "Phase 0 preflight: system Node first, then the OpenCode CLI present and current", func() { runProvidersProvisioning() }},
 	{"bootstrap", "Provision the Linux toolchain (Node, OpenCode CLI, gh, delta, yq, uv, ruff, fd)", func() { runBootstrapProvisioning() }},
 	{"npm", "Provision npm global packages (latest)", func() { runPackagesProvisioning(entity.PackageTypeNpm) }},

@@ -13,6 +13,25 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.5.0](https://github.com/eajdias/envctl/compare/v2.4.0...v2.5.0) (2027-01-01)
+
+### Added
+
+- **Aba "debloat & otimizações" na UI (`--ui`):** novo espaço com catálogo
+  **detectado automaticamente pelo OS** (backend `GET /api/optimizations` /
+  `optimizations`+`platform` em `/api/console`, sem hardcode no JS) e execução
+  via `POST /api/optimizations/run` com check-mode (comando exato, risco,
+  Administrador, external/sem undo) e eventos SSE; um por vez. Windows:
+  debloat nativo, tweaks, extra WinUtil e cleanup; Linux: perfil de performance
+  (Ubuntu Server ≥ piso do manifesto ou CachyOS), debloat opt-in de pacotes
+  (Ubuntu/Debian) e cleanup; indisponível mostra o motivo (ex.: mínimo de
+  release).
+- **Extra debloat Chris Titus Tech WinUtil (MIT):** card na UI com crédito e
+  link a `https://github.com/ChrisTitusTech/winutil` executando o preset
+  Standard (`& ([ScriptBlock]::Create((irm https://christitus.com/win))) -Preset Standard`),
+  e novo comando **`envctl run winutil`** (Windows-only; imprime crédito/fonte/
+  comando; `-DryRun` só mostra o comando). ADR 0015.
+
 ## [2.4.0](https://github.com/eajdias/envctl/compare/v2.3.0...v2.4.0) (2027-01-01)
 
 ### Added

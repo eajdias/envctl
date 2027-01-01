@@ -1,5 +1,17 @@
 # Guia: Windows Debloat — Tier 3 (o que `run debloat` agora faz automaticamente)
 
+> **UI:** a aba **debloat & otimizações** do `envctl doctor --ui` detecta o
+> Windows e apresenta o debloat nativo, os tweaks e o extra WinUtil com
+> check-mode (comando exato + risco) — nada roda sem sua confirmação.
+>
+> **Extra Chris Titus Tech WinUtil (MIT):** além do debloat nativo, o envctl
+> oferece o preset **Standard** do projeto
+> [ChrisTitusTech/winutil](https://github.com/ChrisTitusTech/winutil):
+> `envctl run winutil` (ou o card correspondente na UI). O comando executado é
+> exatamente `& ([ScriptBlock]::Create((irm https://christitus.com/win))) -Preset Standard`
+> — script externo baixado de christitus.com/win, sem desfazer automático pelo
+> envctl; créditos ao Chris Titus Tech (MIT).
+
 A parte automatizada e idempotente mora no `envctl run debloat` (`manifests/debloat.yaml`:
 registro de telemetria/privacidade, visuais de gaming, 34 Appx, 10 serviços `Disabled`,
 11 serviços `Manual`, 4 startup entries, **OneDrive, Teredo, plano de energia High

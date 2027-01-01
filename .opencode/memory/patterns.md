@@ -23,3 +23,5 @@
 
 
 - 2027-01-01 ✅ Day-0 somente leitura (ADR 0014): bootstrap sem args instala o envctl, roda doctor --diff (read-only), salva snapshot em ~/.envctl/audits/(audit-<ts>.json + latest.json, consulta por doctor --last) e abre a UI em desktop (--ui); provisionar só é explícito (-Command run / run ... / UI check-mode).
+
+- 2027-01-01 ✅ Debloat & otimizações na UI (ADR 0015): catálogo OptimizationOption montado no backend por DetectedPlatform/perfil (GET /api/optimizations, platform+optimizations no /api/console; JS só renderiza) e executado por POST /api/optimizations/run com check-mode/SSE (1 por vez); Windows inclui run winutil (Chris Titus Tech WinUtil MIT, preset Standard, crédito/link obrigatórios), Linux inclui performance/debloat opt-in só quando o manifesto permite.

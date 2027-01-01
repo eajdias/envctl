@@ -57,6 +57,11 @@ type consoleHandle struct {
 
 func startConsole(t *testing.T, diags []entity.Diagnostic, fsMgr *filesystem.FileSystemManager, repairs map[string]func(context.Context) error) *consoleHandle {
 	t.Helper()
+	return startConsoleWith(t, diags, fsMgr, repairs, nil)
+}
+
+func startConsoleWith(t *testing.T, diags []entity.Diagnostic, fsMgr *filesystem.FileSystemManager, repairs map[string]func(context.Context) error, configure func(*usecase.UIConsoleUseCase)) *consoleHandle {
+	t.Helper()
 	if fsMgr == nil {
 		fsMgr = filesystem.NewFileSystemManager()
 	}
@@ -70,6 +75,9 @@ func startConsole(t *testing.T, diags []entity.Diagnostic, fsMgr *filesystem.Fil
 		srv,
 		repairs,
 	)
+	if configure != nil {
+		configure(uc)
+	}
 	RegisterConsoleHandlers(srv, uc)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -313,6 +321,65 @@ func TestConsoleHandlersAuditPreviewApplyUndoRestore(t *testing.T) {
 	code, _ = h.do(t, http.MethodPost, "/api/backups/restore", map[string]any{"path": live}, map[string]string{"csrf": "1"})
 	if code != http.StatusBadRequest {
 		t.Fatalf("restore non-backup = %d, want 400", code)
+	}
+}
+
+func TestConsoleOptimizationCatalogAndRun(t *testing.T) {
+	calls := 0
+	h := startConsoleWith(t, nil, nil, nil, func(uc *usecase.UIConsoleUseCase) {
+		uc.SetOptimizations([]usecase.OptimizationOption{
+			{ID: "cleanup", Group: "cleanup", Title: "Limpeza", Description: "d", Command: "envctl run cleanup", Risk: "low", Available: true},
+			{ID: "linux.performance", Group: "optimization", Title: "Performance", Description: "p", Command: "envctl run performance", Risk: "medium", Available: false, UnavailableReason: "needs Ubuntu >= 24.04"},
+		}, map[string]usecase.OptimizationExecutor{
+			"cleanup": func(ctx context.Context) error { calls++; return nil },
+		}, "linux · ubuntu 26.04")
+	})
+
+	code, body := h.do(t, http.MethodGet, "/api/optimizations", nil, nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /api/optimizations = %d, want 200", code)
+	}
+	if body["platform"] != "linux · ubuntu 26.04" {
+		t.Fatalf("platform = %v, want linux · ubuntu 26.04", body["platform"])
+	}
+	opts, _ := body["optimizations"].([]any)
+	if len(opts) != 2 {
+		t.Fatalf("optimizations = %v, want 2 items", body["optimizations"])
+	}
+
+	// Unavailable option is refused.
+	code, _ = h.do(t, http.MethodPost, "/api/optimizations/run", map[string]any{"id": "linux.performance"}, map[string]string{"csrf": "1"})
+	if code != http.StatusBadRequest {
+		t.Fatalf("run unavailable optimization = %d, want 400", code)
+	}
+	// Unknown option is refused.
+	code, _ = h.do(t, http.MethodPost, "/api/optimizations/run", map[string]any{"id": "nope"}, map[string]string{"csrf": "1"})
+	if code != http.StatusBadRequest {
+		t.Fatalf("run unknown optimization = %d, want 400", code)
+	}
+	// State-changing endpoint requires CSRF (security middleware).
+	code, _ = h.do(t, http.MethodPost, "/api/optimizations/run", map[string]any{"id": "cleanup"}, nil)
+	if code != http.StatusForbidden {
+		t.Fatalf("run optimization without CSRF = %d, want 403", code)
+	}
+	code, body = h.do(t, http.MethodPost, "/api/optimizations/run", map[string]any{"id": "cleanup"}, map[string]string{"csrf": "1"})
+	if code != http.StatusOK || body["status"] != "applied" {
+		t.Fatalf("run cleanup = %d %v, want 200 applied", code, body)
+	}
+	if calls != 1 {
+		t.Fatalf("cleanup runner calls = %d, want 1", calls)
+	}
+
+	// /api/console also carries catalog + platform for initial load.
+	code, body = h.do(t, http.MethodGet, "/api/console", nil, nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /api/console = %d, want 200", code)
+	}
+	if body["platform"] != "linux · ubuntu 26.04" {
+		t.Fatalf("console platform = %v, want linux · ubuntu 26.04", body["platform"])
+	}
+	if opts, _ := body["optimizations"].([]any); len(opts) != 2 {
+		t.Fatalf("console optimizations = %v, want 2", body["optimizations"])
 	}
 }
 

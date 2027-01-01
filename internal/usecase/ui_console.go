@@ -35,11 +35,15 @@ type UIConsoleUseCase struct {
 	reporter repository.ProgressReporter
 	repairs  map[string]func(context.Context) error
 
-	mu            sync.Mutex
-	diagnostics   []entity.Diagnostic
-	backups       []string
-	auditing      bool
-	pendingCancel context.CancelFunc
+	mu                  sync.Mutex
+	diagnostics         []entity.Diagnostic
+	backups             []string
+	auditing            bool
+	pendingCancel       context.CancelFunc
+	optimizations       []OptimizationOption
+	optimizationRunners map[string]OptimizationExecutor
+	optimizationRunning bool
+	platformLabel       string
 }
 
 // diagnosticObserver is optionally implemented by an AuditExecutor that can

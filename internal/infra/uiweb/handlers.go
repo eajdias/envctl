@@ -19,9 +19,21 @@ const (
 )
 
 type consoleState struct {
-	Diagnostics []entity.Diagnostic `json:"diagnostics"`
-	Backups     []string            `json:"backups"`
-	Auditing    bool                `json:"auditing"`
+	Diagnostics   []entity.Diagnostic          `json:"diagnostics"`
+	Backups       []string                     `json:"backups"`
+	Auditing      bool                         `json:"auditing"`
+	Platform      string                       `json:"platform,omitempty"`
+	Optimizations []usecase.OptimizationOption `json:"optimizations"`
+}
+
+func consoleSnapshot(uc *usecase.UIConsoleUseCase) consoleState {
+	return consoleState{
+		Diagnostics:   uc.Diagnostics(),
+		Backups:       uc.Backups(),
+		Auditing:      uc.Auditing(),
+		Platform:      uc.PlatformLabel(),
+		Optimizations: uc.Optimizations(),
+	}
 }
 
 type codesRequest struct {
@@ -55,7 +67,37 @@ type restoreRequest struct {
 // delegate to UIConsoleUseCase (audit read-only, repairs via check-mode).
 func RegisterConsoleHandlers(s *Server, uc *usecase.UIConsoleUseCase) {
 	s.HandleFunc("GET /api/console", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups(), Auditing: uc.Auditing()})
+		writeJSON(w, http.StatusOK, consoleSnapshot(uc))
+	})
+
+	s.HandleFunc("GET /api/optimizations", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"platform":      uc.PlatformLabel(),
+			"optimizations": uc.Optimizations(),
+		})
+	})
+
+	s.HandleFunc("POST /api/optimizations/run", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID string `json:"id"`
+		}
+		if !decodeJSON(w, r, &req, false) {
+			return
+		}
+		if req.ID == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing optimization id"})
+			return
+		}
+		status, err := uc.RunOptimization(r.Context(), req.ID)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":        status,
+			"optimizations": uc.Optimizations(),
+			"platform":      uc.PlatformLabel(),
+		})
 	})
 
 	s.HandleFunc("POST /api/audit", func(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +105,7 @@ func RegisterConsoleHandlers(s *Server, uc *usecase.UIConsoleUseCase) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups(), Auditing: uc.Auditing()})
+		writeJSON(w, http.StatusOK, consoleSnapshot(uc))
 	})
 
 	s.HandleFunc("POST /api/preview", func(w http.ResponseWriter, r *http.Request) {
@@ -130,7 +172,7 @@ func RegisterConsoleHandlers(s *Server, uc *usecase.UIConsoleUseCase) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups(), Auditing: uc.Auditing()})
+		writeJSON(w, http.StatusOK, consoleSnapshot(uc))
 	})
 }
 

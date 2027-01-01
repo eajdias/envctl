@@ -55,6 +55,7 @@ perfis `run windows`/`run vps`/`run cachyos` (fase 0). `run all` detecta o OS e 
 | Sem display / SSH | `ssh -L <porta>:127.0.0.1:<porta> <host>` + link one-time (5 min) | idem (Ubuntu Server sempre headless) | idem |
 | Segurança | loopback literal `127.0.0.1`, check-mode + CSRF, undo 3 s, backups `.bak.*` restauráveis | idem | idem |
 | Binário | assets `configs/web/` via `//go:embed all:configs`, `CGO_ENABLED=0` | idem | idem |
+| Debloat & otimizações (aba UI) | detecta Windows: debloat nativo (`run debloat`), tweaks (`run tweaks`), extra WinUtil (`run winutil`, preset Standard, crédito Chris Titus Tech MIT) e cleanup | detecta Linux: perfil de performance (`run performance`; Ubuntu Server ≥ piso do manifesto ou CachyOS), debloat opt-in de pacotes (`--debloat-only`, só Ubuntu/Debian) e cleanup; indisponível mostra motivo | idem Linux (CachyOS: performance + cleanup; debloat apt aparece indisponível com motivo) |
 
 ### Fase 0 — `run providers`
 

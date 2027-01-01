@@ -87,6 +87,7 @@ Implementa os adaptadores para os sistemas operacionais e ferramentas CLI:
 ### 4. Camada de Apresentação & UI (`internal/ui/cli` + `internal/infra/uiweb`)
 - **CLI:** **Cobra** + **PTerm** (ANSI styling, spinners, tabelas, árvore diagnóstica, autocompletar Bash/Zsh/Fish/PowerShell).
 - **Web console local (`--ui`):** servidor `net/http` em loopback literal (`127.0.0.1`, porta efêmera) com SSE em `/events`, assets embutidos em `configs/web/` (`//go:embed all:configs`) e segurança bloqueante — validação de `Host`/`Origin`/`Sec-Fetch-Site`, código one-time de 5 min → cookie `HttpOnly; SameSite=Strict` por porta + header `X-Envctl-CSRF`, CSP `default-src 'none'`, sessão só em memória. Sem `--ui`/`ENVCTL_UI`, o CLI continua byte-idêntico; em headless imprime `ssh -L` + link one-time. ADR 0013.
+- **Aba debloat & otimizações:** catálogo `OptimizationOption` gerado no backend por `entity.DetectedPlatform()` (+ perfil de performance do manifesto) e exposto em `GET /api/optimizations` / `GET /api/console`; execução via `POST /api/optimizations/run` (`UIConsoleUseCase.RunOptimization`, eventos SSE, um por vez, check-mode); Windows inclui o extra WinUtil (Chris Titus Tech, MIT); CLI `run winutil` executa o mesmo comando externo. ADR 0015.
 
 ---
 
