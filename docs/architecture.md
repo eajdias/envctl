@@ -33,9 +33,10 @@ envctl/
 │   │   ├── git/                        # Adaptador Git e GitHub CLI
 │   │   ├── filesystem/                 # Operações de I/O, backup atômico (.bak.timestamp) e ACLs
 │   │   ├── logger/                     # Logger persistente com dump em disco (~/.envctl/logs/)
+│   │   ├── uiweb/                      # Web console local: HTTP loopback, segurança, SSE e handlers
 │   │   └── embedded/                   # Sistema de arquivos embutido no binário (//go:embed)
 │   └── ui/                             # Interface com o Usuário
-│       └── cli/                        # Comandos Cobra e Interface Rica em ANSI via PTerm
+│       └── cli/                        # Comandos Cobra, PTerm e ponte do console web (ui_console.go)
 ├── manifests/                          # Manifestos declarativos YAML
 ├── configs/                            # Templates de configuração embutidos
 └── docs/                               # Documentação técnica e Guias por OS
@@ -52,7 +53,7 @@ envctl/
   - `ConfigFile`: Arquivo de configuração gerenciado, permissões esperadas e caminho expandido.
   - `Skill`: Skill de agente de IA (OpenCode), metadados e arquivos de referência associados.
   - `WindowsTweak`: Chave de registro, recurso opcional ou fonte de sistema.
-  - `Diagnostic`: Item de auditoria do subsistema `doctor` com severidade (`OK`, `WARN`, `ERROR`).
+  - `Diagnostic`: Item de auditoria do subsistema `doctor` com severidade (`OK`, `WARN`, `ERROR`) e campos estruturados opcionais (`code`, `depends_on`, `primary_action`) para a UI; `SuppressDependents` aplica dedup de causa raiz.
 - **Repositórios e Contratos (`repository/interfaces.go`)**:
   - `PackageManager`: Interface universal com `Type`, `IsAvailable`, `IsInstalled`, `Install` e `ListInstalled`.
   - `FileSystemManager`: Operações com caminho dinâmico (`~`, `%VAR%`, `$VAR`), backup atômico e restrição de permissões (Windows ACLs via `icacls` ou POSIX `chmod`).
@@ -60,6 +61,7 @@ envctl/
   - `ManifestRepository`: Carga e persistência dos manifestos declarativos, incluindo specs de performance por perfil.
   - `SysctlManager`/`PerformanceInspector`: escrita idempotente com backup e leitura de estado Linux.
   - `Logger`: Gravação assíncrona/síncrona de eventos com trilha de auditoria em arquivo.
+  - `ProgressReporter`/`ProgressEvent`: eventos UI-agnósticos (`audit.*`, `run.step`, `run.outcome` com `ok|changed|skipped|failed`, `run.backup`, `session.done`) consumidos pelo console web via SSE.
 
 ### 2. Camada de Casos de Uso (`internal/usecase`)
 Orquestra o fluxo de negócio do provisionador sem acoplamento a implementações concretas:
@@ -70,6 +72,7 @@ Orquestra o fluxo de negócio do provisionador sem acoplamento a implementaçõe
 - **`ProvisionTweaksUseCase`** (`provision_tweaks.go`): Núcleo único Windows11/Debloat — aplica tweaks de registro, Developer Mode e fontes no Windows (ignorado de forma segura em Linux); o stack Debloat usa `CheckBatch` e é opt-in via `run debloat`.
 - **`DoctorAuditUseCase`**: Executa uma bateria de checagens diagnósticas cobrindo todo o ecossistema; a auditoria de performance Linux é somente leitura.
 - **`UpdateUseCase`**: Inventário e atualização das ferramentas gerenciadas (mise/uv), com `--list` (sem rede) e `--dry-run`.
+- **`UIConsoleUseCase`** (`ui_console.go`): sessão do console web — auditoria read-only, check-mode com comandos exatos, janela de undo de 3 s antes de qualquer escrita, restauração de `.bak.*` e despacho para os mesmos usecases de `run <subsistema>`.
 
 ### 3. Camada de Infraestrutura (`internal/infra`)
 Implementa os adaptadores para os sistemas operacionais e ferramentas CLI:
@@ -81,10 +84,9 @@ Implementa os adaptadores para os sistemas operacionais e ferramentas CLI:
   - `PipManager`: uv-only — `uv tool install ...` (ferramentas, env isolado) / `uv pip install --system ...` (bibliotecas; o próprio uv recusa em hosts PEP 668, sem override)
 - **Filesystem Atômico**: Cria backups com formato `.bak.YYYYMMDD-HHMMSS` antes de modificar qualquer arquivo existente em disco caso o hash SHA-256 do conteúdo tenha divergido.
 
-### 4. Camada de Apresentação & UI (`internal/ui/cli`)
-- Desenvolvida com **Cobra CLI** e **PTerm**.
-- Suporta ANSI styling, spinners de progresso, tabelas formatadas e árvore diagnóstica visual.
-- Suporta autocompletar nativo para Bash, Zsh, Fish e PowerShell.
+### 4. Camada de Apresentação & UI (`internal/ui/cli` + `internal/infra/uiweb`)
+- **CLI:** **Cobra** + **PTerm** (ANSI styling, spinners, tabelas, árvore diagnóstica, autocompletar Bash/Zsh/Fish/PowerShell).
+- **Web console local (`--ui`):** servidor `net/http` em loopback literal (`127.0.0.1`, porta efêmera) com SSE em `/events`, assets embutidos em `configs/web/` (`//go:embed all:configs`) e segurança bloqueante — validação de `Host`/`Origin`/`Sec-Fetch-Site`, código one-time de 5 min → cookie `HttpOnly; SameSite=Strict` por porta + header `X-Envctl-CSRF`, CSP `default-src 'none'`, sessão só em memória. Sem `--ui`/`ENVCTL_UI`, o CLI continua byte-idêntico; em headless imprime `ssh -L` + link one-time. ADR 0013.
 
 ---
 

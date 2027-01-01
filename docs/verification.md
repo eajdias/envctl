@@ -22,6 +22,29 @@ Não há verificador local universal neste projeto (removido — ADR
 | Docker | `hadolint` se `Dockerfile*` mudou |
 | PowerShell | `Invoke-ScriptAnalyzer` nos alterados · `Invoke-Pester -CI` se há `*.Tests.ps1` |
 
+### Gate da UI local (`--ui`, ADR 0013)
+
+Além do gate Go acima, mudanças no console web (`internal/infra/uiweb`,
+`internal/usecase/ui_console.go`, `internal/ui/cli/ui_console.go`,
+`configs/web/`) exigem:
+
+```bash
+go test ./internal/domain/... ./internal/infra/uiweb ./internal/usecase ./internal/ui/cli -v
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/envctl
+# prova viva do servidor local (binário real em headless):
+# 1. envctl doctor --ui --ui-no-open  -> imprime ssh -L <porta>:127.0.0.1:<porta> + link one-time
+# 2. curl -s -c cookies.txt -L "<link>"                      -> 200 (index.html)
+# 3. curl -s -b cookies.txt http://127.0.0.1:<porta>/app.js  -> 200
+# 4. POST /api/audit sem header X-Envctl-CSRF                 -> 403
+# 5. POST /api/audit com cookie + X-Envctl-CSRF               -> 200
+# 6. mesmo POST com Origin: https://evil.test                -> 403
+# 7. GET /api/console com Host: evil.test                     -> 403
+# 8. reutilizar o mesmo ?code=                                -> 401
+```
+Os testes de `configs/web` também travam CSP: `index.html`/`app.js` não podem
+conter `<style>`/`<script>` inline nem `style="..."` (CSP `script-src 'self'`,
+`style-src 'self'`).
+
 Regras de escopo (o que o antigo verificador automatizava, agora
 explícito):
 

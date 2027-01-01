@@ -45,7 +45,7 @@ Rodar `envctl <comando> --ui` no terminal e abrir uma **janela UI interativa loc
 | 04 | done | `go test ./internal/usecase -run TestUIConsole -v` e `go test ./internal/infra/uiweb -run TestConsoleHandlers -v` PASS (RED observado antes: `undefined: UIConsoleUseCase/NewUIConsoleUseCase/ErrApplyCancelled/RegisterConsoleHandlers`); `go test ./...` verde; `go vet ./... && go build ./... && gofmt -l` limpos |
 | 05 | done | `go test ./internal/ui/cli -run 'TestUIRequested\|TestRegisterUIFlags\|TestStartConsole\|TestRunDoctorWithUI\|TestRunMaybeUI' -v` PASS + `go test ./internal/usecase -run 'TestNormalize\|TestUIConsoleAuditNormalizes' -v` PASS; `go test ./...`, `go vet ./...`, `go build ./...`, cross-compile `GOOS=windows CGO_ENABLED=0` e `gofmt -l` limpos |
 | 06 | done | `bootstrap.ps1 -PrintArgs` default=`run all`, `-UI`=`run all --ui`, `-UINoOpen`=`run all --ui --ui-no-open`, `-NoUI`=`run all`, `-Command doctor -UI`=`doctor --ui`; `bootstrap.sh` `ENVCTL_BOOTSTRAP_PRINT_ARGS=1` idem + `bash -n bootstrap.sh` OK; parse PowerShell `0` erros; `Invoke-ScriptAnalyzer`/`shellcheck`/`shfmt` **NOT RUN** (não instalados localmente) |
-| 07 | pending | — |
+| 07 | done | docs sincronizados (`architecture`, `os-and-agent-matrix`, `verification`, `getting-started`, `README`), CHANGELOG `[Unreleased]`, previews removidos; gate: `gofmt -l .` limpo, `go build ./...`, `go vet ./...`, `go test ./...` verde, cross-compile `GOOS=windows CGO_ENABLED=0` OK; prova viva `curl` 200/403/401 registrada em `verification.md`; `golangci-lint` **NOT RUN** (não instalado local) — CI cobre; remover esta pasta após merge |
 
 ## Verificação global
 

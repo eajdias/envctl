@@ -13,6 +13,31 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Added
+
+- **UI local (`envctl <comando> --ui`, ADR 0013):** o binário agora embute um
+  console web em `configs/web/` (`//go:embed all:configs`, segue
+  `CGO_ENABLED=0` e offline). `doctor --ui` abre a auditoria em modo inspeção
+  (read-only) com erros antes de avisos, diffs, check-mode com os comandos
+  exatos, janela de undo de 3 s antes de escrever, e lista de backups `.bak.*`
+  restauráveis; `run <perfil|subsistema> --ui` transmite eventos SSE
+  (`run.step`, `run.outcome` changed/skipped/failed, `run.done`). Sem `--ui`
+  (ou `ENVCTL_UI=auto|on|off`) o CLI continua byte-idêntico.
+- **Segurança do servidor local:** bind literal `127.0.0.1`, porta efêmera,
+  validação de `Host`/`Origin`/`Sec-Fetch-Site`, código one-time de 256 bits
+  (5 min) → cookies `HttpOnly`/`SameSite=Strict` por porta + header
+  `X-Envctl-CSRF` em mutações, CSP `default-src 'none'`, sessão apenas em
+  memória; em headless/SSH imprime `ssh -L <porta>:127.0.0.1:<porta> <host>` +
+  link one-time em vez de falhar.
+- **Day-0 com UI automática:** `bootstrap.ps1`/`bootstrap.sh` detectam sessão
+  gráfica interativa e passam `--ui` ao envctl (opt-out `-NoUI`/`--no-ui`;
+  `-UI`/`--ui` forçam; `-UINoOpen`/`--ui-no-open` só imprimem o link). Usuário
+  novo roda o one-liner do GitHub e já vê a UI sem clonar nem baixar nada à mão.
+- **`entity.Diagnostic` estruturado:** campos opcionais `code`, `depends_on` e
+  `primary_action` + `SuppressDependents`; `repository.ProgressReporter` e
+  `ProgressEvent` como contrato de progresso; diagnósticos legados têm `Code`
+  derivado e `PrimaryAction` extraído de `FixHint` simples (`envctl run <sub>`).
+
 ### Changed
 
 - **Windows: Node latest via winget + globals npm fora do mise (ADR 0011):**
