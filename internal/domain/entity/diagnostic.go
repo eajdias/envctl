@@ -31,3 +31,52 @@ func newDiagnostic(status DiagnosticStatus, system, target, details string, fixH
 	}
 	return d
 }
+
+// WithCode returns a copy carrying a stable diagnostic code. The legacy
+// constructors keep optional fields at their zero value, so existing call
+// sites produce byte-identical output until they opt in.
+func (d Diagnostic) WithCode(code string) Diagnostic {
+	d.Code = code
+	return d
+}
+
+// WithDependsOn returns a copy whose display is suppressed when any of the
+// given codes is present in the active diagnostic set.
+func (d Diagnostic) WithDependsOn(codes ...string) Diagnostic {
+	d.DependsOn = append([]string(nil), codes...)
+	return d
+}
+
+// WithPrimaryAction returns a copy carrying the exact repair command.
+func (d Diagnostic) WithPrimaryAction(cmd string) Diagnostic {
+	d.PrimaryAction = cmd
+	return d
+}
+
+// SuppressDependents drops diagnostics whose DependsOn codes are present in
+// the same set, keeping the remaining items in their original order.
+func SuppressDependents(diags []Diagnostic) []Diagnostic {
+	if len(diags) == 0 {
+		return diags
+	}
+	active := make(map[string]struct{}, len(diags))
+	for _, d := range diags {
+		if d.Code != "" {
+			active[d.Code] = struct{}{}
+		}
+	}
+	kept := make([]Diagnostic, 0, len(diags))
+	for _, d := range diags {
+		suppressed := false
+		for _, dep := range d.DependsOn {
+			if _, ok := active[dep]; ok {
+				suppressed = true
+				break
+			}
+		}
+		if !suppressed {
+			kept = append(kept, d)
+		}
+	}
+	return kept
+}

@@ -84,6 +84,7 @@ func InitApp(embeddedFS fs.FS, version string) {
 		appVersion = version
 	}
 	rootCmd.PersistentFlags().StringVar(&logDirFlag, "log-dir", "", "Custom directory for execution logs (defaults to ~/.envctl/logs)")
+	registerUIFlags(rootCmd.PersistentFlags())
 
 	fsManager := filesystem.NewFileSystemManager()
 	manifestRepo := embedded.NewManifestRepository(embeddedFS, "")

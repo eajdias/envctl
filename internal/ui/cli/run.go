@@ -67,10 +67,13 @@ func newRunCmd() *cobra.Command {
 		Long:  `Executes idempotent provisioning tasks for system packages, shell, and skills.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 || args[0] == "all" {
-				if withExtras {
-					runExtrasProvisioning()
-				}
-				if err := runAllProvisioning(); err != nil {
+				err := runMaybeUI(cmd.Context(), defaultUIRuntime(), "all", dryRun, func() error {
+					if withExtras {
+						runExtrasProvisioning()
+					}
+					return runAllProvisioning()
+				})
+				if err != nil {
 					pterm.Error.Printf("%v\n", err)
 					os.Exit(1)
 				}
@@ -89,10 +92,13 @@ func newRunCmd() *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			// --with-extras makes `run all` also install the owner's optional
 			// apps (extras.yaml); without it the default profile stays neutral.
-			if withExtras {
-				runExtrasProvisioning()
-			}
-			if err := runAllProvisioning(); err != nil {
+			err := runMaybeUI(cmd.Context(), defaultUIRuntime(), "all", dryRun, func() error {
+				if withExtras {
+					runExtrasProvisioning()
+				}
+				return runAllProvisioning()
+			})
+			if err != nil {
 				pterm.Error.Printf("%v\n", err)
 				os.Exit(1)
 			}
@@ -103,7 +109,13 @@ func newRunCmd() *cobra.Command {
 		Use:   "windows",
 		Short: "Full Windows 11 workstation profile (tweaks + packages + shell + skills; debloat opt-in via --with-debloat)",
 		Run: func(cmd *cobra.Command, args []string) {
-			runWindowsProfile()
+			if err := runMaybeUI(cmd.Context(), defaultUIRuntime(), "windows", dryRun, func() error {
+				runWindowsProfile()
+				return nil
+			}); err != nil {
+				pterm.Error.Printf("%v\n", err)
+				os.Exit(1)
+			}
 		},
 	})
 
@@ -111,7 +123,9 @@ func newRunCmd() *cobra.Command {
 		Use:   "vps",
 		Short: "Ubuntu Server 24+ profile (providers + bootstrap + apt + performance + shell + skills)",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runVPSProfile(usecase.PerformanceOptions{Umbrella: true})
+			return runMaybeUI(cmd.Context(), defaultUIRuntime(), "vps", dryRun, func() error {
+				return runVPSProfile(usecase.PerformanceOptions{Umbrella: true})
+			})
 		},
 	})
 
@@ -119,7 +133,13 @@ func newRunCmd() *cobra.Command {
 		Use:   "cachyos",
 		Short: "Full CachyOS desktop profile (providers + bootstrap + pacman/paru + gaming + performance + shell + skills)",
 		Run: func(cmd *cobra.Command, args []string) {
-			runCachyOSProfile()
+			if err := runMaybeUI(cmd.Context(), defaultUIRuntime(), "cachyos", dryRun, func() error {
+				runCachyOSProfile()
+				return nil
+			}); err != nil {
+				pterm.Error.Printf("%v\n", err)
+				os.Exit(1)
+			}
 		},
 	})
 
@@ -150,9 +170,11 @@ func newRunCmd() *cobra.Command {
 				AgentesComple:  mustBool(flags, "with-agentes-completos"),
 				DryRun:         mustBool(flags, "dry-run"),
 			}
-			PrintBanner()
-			runDesktopPlan(profile, cats)
-			return nil
+			return runMaybeUI(cmd.Context(), defaultUIRuntime(), "desktop", cats.DryRun, func() error {
+				PrintBanner()
+				runDesktopPlan(profile, cats)
+				return nil
+			})
 		},
 	}
 	desktopCmd.Flags().String("profile", "", "Desktop profile: desktop-atual|desktop-generico|notebook-alta|notebook-baixa|windows-dev (default: auto-safe generic)")
@@ -183,38 +205,47 @@ func newRunCmd() *cobra.Command {
 				profile = parsed
 			}
 			dryRun := mustBool(flags, "dry-run")
-			PrintBanner()
-			if err := executil.SudoPreflight(); err != nil && !dryRun {
-				pterm.Warning.Printf("Privileged services steps skipped: %v\n", err)
-				pterm.Info.Println("Run 'sudo -v && envctl run services' to install units and configs.")
+			return runMaybeUI(cmd.Context(), defaultUIRuntime(), "services", dryRun, func() error {
+				PrintBanner()
+				if err := executil.SudoPreflight(); err != nil && !dryRun {
+					pterm.Warning.Printf("Privileged services steps skipped: %v\n", err)
+					pterm.Info.Println("Run 'sudo -v && envctl run services' to install units and configs.")
+					return nil
+				}
+				res, err := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
+					Profile: profile,
+					DryRun:  dryRun,
+				})
+				if err != nil {
+					return err
+				}
+				for _, applied := range res.Applied {
+					pterm.Success.Printf("  • %s\n", applied)
+				}
+				for _, skipped := range res.Skipped {
+					pterm.Info.Printf("  • (skip) %s\n", skipped)
+				}
 				return nil
-			}
-			res, err := appCtx.DesktopServicesUC.Provision(context.Background(), usecase.DesktopServicesOptions{
-				Profile: profile,
-				DryRun:  dryRun,
 			})
-			if err != nil {
-				return err
-			}
-			for _, applied := range res.Applied {
-				pterm.Success.Printf("  • %s\n", applied)
-			}
-			for _, skipped := range res.Skipped {
-				pterm.Info.Printf("  • (skip) %s\n", skipped)
-			}
-			return nil
 		},
 	}
 	servicesCmd.Flags().String("profile", "", "Notebook profile: notebook-baixa|notebook-alta (default: notebook-baixa; other profiles refuse with INFO)")
 	// --dry-run is the persistent run flag below (inherited here).
 	cmd.AddCommand(servicesCmd)
 	for _, target := range runTargets {
+		t := target
 		cmd.AddCommand(&cobra.Command{
-			Use:   target.name,
-			Short: target.short,
+			Use:   t.name,
+			Short: t.short,
 			Run: func(cmd *cobra.Command, args []string) {
-				PrintBanner()
-				target.run()
+				if err := runMaybeUI(cmd.Context(), defaultUIRuntime(), t.name, dryRun, func() error {
+					PrintBanner()
+					t.run()
+					return nil
+				}); err != nil {
+					pterm.Error.Printf("%v\n", err)
+					os.Exit(1)
+				}
 			},
 		})
 	}
@@ -235,8 +266,10 @@ func newRunCmd() *cobra.Command {
 			if err := opts.Validate(); err != nil {
 				return err
 			}
-			PrintBanner()
-			return runPerformanceProvisioning(cmd.Context(), opts)
+			return runMaybeUI(cmd.Context(), defaultUIRuntime(), "performance", opts.DryRun, func() error {
+				PrintBanner()
+				return runPerformanceProvisioning(cmd.Context(), opts)
+			})
 		},
 	}
 	// --dry-run is the persistent run flag below (inherited here).

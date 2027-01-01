@@ -24,15 +24,23 @@ irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash
 ```
 
+> **UI local (`--ui`) já vem no binário.** Em desktop com ambiente gráfico, o
+> bootstrap abre a janela automaticamente ao final; use `-NoUI` (Windows) ou
+> `--no-ui` (Linux) para manter só o terminal, ou `-UINoOpen`/`--ui-no-open` para
+> imprimir o link de uso único. Em servidor/SSH o bootstrap permanece headless.
+> Depois, no terminal: `envctl doctor --ui` (ou `envctl run <parte> --ui`).
+> Clone direto com Go também funciona sem instalar nada extra:
+> `git clone --depth 1 https://github.com/eajdias/envctl.git && cd envctl && go run ./cmd/envctl doctor --ui`.
+
 
 ---
 
 ## 🎯 O que o `envctl` Configura Automaticamente?
 
 - **Shell & Utilitários de Alta Performance**: PowerShell 7 (primário) + WSL Ubuntu (secundário) com `ripgrep`, `fd`, `fzf`, `bat`, `delta`, `tree`, `yq`, `jq`, `rsync`.
-- **Toolchains Completas**: Node.js latest (via winget no Windows — globals npm em `%APPDATA%\npm`; mise só por projeto), Python latest (`uv` + `ruff`), Go (`golangci-lint` incluso), Docker CLI, Cursor IDE (Windows/Arch).
+- **Toolchains Completas**: Node.js latest (via winget no Windows — globals npm em `%APPDATA%\npm`; mise só por projeto), Python latest (`uv` + `ruff`), Go (`golangci-lint` incluso), Docker CLI, Cursor IDE (Arch/CachyOS via paru; removido do Windows em 2027-01-01).
 - **Ecossistema OpenCode com 10 Skills**: `opencode.json`, plugins e **10 skills curadas** — só entra no catálogo o que o modelo não faria sozinho; o conhecimento por stack/tool fica em `code-playbooks/references/`.
-- **Automação Web em Dois Trilhos**: MCP `chrome-devtools` para o interativo (2FA manual, inspeção ao vivo, opt-in por sessão) + `pw` (wrapper versionado de `playwright-cli`, via npm) para automação determinística e token-efficient no shell, sem travar o agente — cada um com seu próprio build de browser, sem conflito com o navegador do usuário.
+- **Automação Web**: `pw` (wrapper versionado de `playwright-cli`, via npm) para automação determinística e token-efficient no shell, sem travar o agente, com Chromium próprio do Playwright em `ms-playwright`; navegação/interação pontual usa as ferramentas nativas do OpenCode (o MCP `chrome-devtools` e o Chrome do sistema não são mais provisionados).
 - **Temp Hygiene & Cleanup Subsystem**: Gerenciamento de diretórios temporários (`C:\temp`, `/temp`), rotação de logs e limpeza de cache/DB/tool-output do OpenCode via `envctl run cleanup`.
 - **CI como gate**: não há verificador local universal — rode os comandos do próprio projeto (`build/vet/test`, script `lint` declarado) e deixe o CI ser a autoridade. Nada é plugado em hooks globais (eles interferiam nos hooks dos outros repositórios). Veja [docs/verification.md](docs/verification.md).
 - **Worktree por padrão**: worktrees em `.worktrees/<type>-<slug>` e `doctor` reportando `prunable`/`locked`.
@@ -67,6 +75,8 @@ envctl opencode         # OpenCode: opencode.json, plugins, memory seeds, SKILL-
 
 # Auditoria e diagnóstico de saúde de todo o ecossistema
 envctl doctor
+envctl doctor --ui       # mesma auditoria + janela local (check-mode antes de escrever; Ctrl-C encerra)
+envctl doctor --ui --ui-no-open  # só imprime o link one-time / ssh -L (SSH, servidor)
 
 # Auto-remediação automática de qualquer divergência
 envctl doctor --fix

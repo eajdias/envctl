@@ -7,6 +7,13 @@
         irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex
     Or with parameters:
         & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Subsystem shell
+        & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Command doctor -UI
+
+    UI: on a graphical interactive desktop the bootstrap runs the console with
+    --ui automatically (pass -NoUI to keep the plain terminal experience;
+    -UINoOpen prints the one-time URL instead of opening the browser; -UI forces
+    it on headless hosts). -PrintArgs prints the computed envctl arguments and
+    exits without downloading or running anything.
 
     CONTRACT (mirrored in bootstrap.sh - keep both in sync):
       REPO=eajdias/envctl | VERSION from -Version (default latest) | asset name
@@ -26,7 +33,11 @@ param(
 
     [string]$Version = "latest",
     [switch]$DryRun,
-    [switch]$Force
+    [switch]$Force,
+    [switch]$UI,
+    [switch]$NoUI,
+    [switch]$UINoOpen,
+    [switch]$PrintArgs
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,6 +64,36 @@ function Write-Status {
     } else {
         Write-Output $Message
     }
+}
+
+# Interactive graphical session detection for Day-0 UI auto-open. Any CI,
+# SSH/remote session, service session or redirected console is headless.
+function Test-InteractiveGui {
+    if ($env:CI -or $env:GITHUB_ACTIONS) { return $false }
+    if ($env:SSH_CONNECTION -or $env:SSH_TTY) { return $false }
+    if (-not [Environment]::UserInteractive) { return $false }
+    if ($env:SESSIONNAME -and ($env:SESSIONNAME -ieq "Services" -or $env:SESSIONNAME -ieq "Service")) { return $false }
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false }
+    return $true
+}
+
+function Build-BootstrapArgs {
+    $list = @()
+    if ($Command) { $list += $Command }
+    if ($Subsystem -and $Command -eq "run") { $list += $Subsystem }
+    if ($DryRun) { $list += "--dry-run" }
+    if (-not $NoUI) {
+        $wantUI = $UI -or $UINoOpen -or (Test-InteractiveGui)
+        if ($wantUI) { $list += "--ui" }
+        if ($UINoOpen) { $list += "--ui-no-open" }
+    }
+    return $list
+}
+
+$BootstrapArgs = Build-BootstrapArgs
+if ($PrintArgs) {
+    Write-Output ($BootstrapArgs -join " ")
+    exit 0
 }
 
 Write-Status "================================================================" -Color Cyan
@@ -165,11 +206,8 @@ if ((Test-Path $LocalExe) -and (-not $Force)) {
     }
 }
 
-# 4. Execute envctl with arguments
-$ArgsList = @()
-if ($Command) { $ArgsList += $Command }
-if ($Subsystem -and $Command -eq "run") { $ArgsList += $Subsystem }
-if ($DryRun) { $ArgsList += "--dry-run" }
+# 4. Execute envctl with arguments (built once above so -PrintArgs can inspect them)
+$ArgsList = $BootstrapArgs
 
 Write-Status "[*] Launching: $TargetExe $($ArgsList -join ' ')" -Color Cyan
 & $TargetExe @ArgsList

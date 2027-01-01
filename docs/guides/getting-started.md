@@ -55,7 +55,7 @@ Windows:
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Subsystem shell
-# troque "shell" pelo subsistema desejado: shell, skills, mise, pip,
+# troque "shell" pelo subsistema desejado: shell, skills, providers, pip,
 # winget, tweaks, cleanup… (lista completa no README)
 ```
 
@@ -80,6 +80,27 @@ O rodapé da tabela mostra a saúde geral: **EXCELLENT** = tudo certo (0 avisos,
 `run 'envctl run X'`).
 
 3. Se algo falhar, o log completo fica em `~/.envctl/logs/`.
+
+## 🖥️ 2.1 UI local (já embutida no binário)
+
+A UI viaja dentro do próprio `envctl` (sem npm, sem download extra, sem clonar):
+
+- **Day-0 em Windows 11 / Linux desktop:** o one-liner do bootstrap já abre a UI
+  automaticamente ao final (`-NoUI` no Windows, `--no-ui` no Linux desligam;
+  `-UI`/`--ui` forçam; `-UINoOpen`/`--ui-no-open` só imprimem o link).
+- **Depois, no terminal:** `envctl doctor --ui` (ou `envctl run <parte> --ui`,
+  ex.: `envctl run providers --ui`).
+- **Clone direto com Go:** `git clone --depth 1 https://github.com/eajdias/envctl.git && cd envctl && go run ./cmd/envctl doctor --ui`.
+- **A UI abre em modo inspeção (read-only).** Aplicar correções exige confirmar
+  os comandos exatos (check-mode), dá 3 segundos para **Desfazer** e só chama os
+  mesmos usecases de `envctl run <subsistema>`; toda escrita divergente gera
+  backup `.bak.*`, listado e restaurável na própria janela.
+- **SSH / servidor sem tela:** `envctl doctor --ui --ui-no-open` imprime o
+  port-forward e o link de uso único (5 min):
+  `ssh -L <porta>:127.0.0.1:<porta> <host>`.
+- **Segurança/uso:** escuta só em `127.0.0.1`; `Ctrl-C` no terminal encerra a
+  janela. Se um firewall local perguntar, permita apenas rede privada. Preferência
+  persistente opcional: `ENVCTL_UI=auto|on|off` (default `off` no CLI).
 
 ## 🔧 3. No dia a dia
 

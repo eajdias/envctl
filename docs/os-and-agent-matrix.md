@@ -31,7 +31,7 @@ camada). Todos os números vêm dos manifestos e do código — se divergirem, u
 | Diretórios | 15 (12 + 3 só-Windows) | 13 (12 + 1 só-Linux) | 13 |
 | Git global | 6 (4 + 2 win-only) | 4 | 4 |
 | Skills por agente | **10** (portáteis) | **10** (portáteis) | **10** (portáteis) |
-| Editor/IDE | **Cursor** (`Anysphere.Cursor` via winget) | — (servidor, sem GUI) | **Cursor** (`cursor-bin` via paru; CachyOS já traz o Chaotic-AUR) |
+| Editor/IDE | — (Cursor removido do Windows em 2027-01-01) | — (servidor, sem GUI) | **Cursor** (`cursor-bin` via paru; CachyOS já traz o Chaotic-AUR) |
 | Tweaks de registro / módulos | **8** (6 DWord: `long-paths`, `developer-mode`, `explorer-show-ext`, `explorer-show-hidden`, `dark-mode-apps`, `dark-mode-system`; 2 `PSModule`: `PSScriptAnalyzer`, `Pester`) + debloat no perfil **`run windows`** (100 em `debloat_windows.yaml`: 12 telemetria + 12 privacidade + 14 gaming-win + 34 Appx + 10 serviços `Disabled` + 11 serviços `Manual` + 4 startup entries + OneDrive + Teredo + 2 power + Binary UserPreferencesMask; tipos `Command`/`Onedrive`/`Binary` no automático) | — | — |
 | Extras (`run extras` / `--with-extras`) | 15 opcionais winget (Brave, Obsidian, Steam, Tailscale, VLC, ONLYOFFICE, Syncthing, Moonlight, WinSCP, Wireshark, Nmap, Termius, TreeSize, BCUninstaller, LockHunter) | — | 13 opcionais Arch (9 pacman: brave-origin-bin, obsidian, onlyoffice-bin, vlc, transmission-qt, picard, tailscale, alacritty, mpv; 4 paru AUR-only: rustdesk-bin, anydesk-bin, boosteroid, vacuumtube-bin) |
 | Gaming (`run gaming`) | — | — | pacman + paru (40 pkgs: `cachyos-settings` + ruleset do ananicy, Steam, Proton CachyOS, gamescope, MangoHud, emuladores, scx_lavd direto) + presets seed + doctor Gaming |
@@ -44,6 +44,16 @@ camada). Todos os números vêm dos manifestos e do código — se divergirem, u
 Debian/Ubuntu; `run pacman`/`run paru`/`run gaming` são Arch; `run bootstrap` é Linux
 (Windows usa winget + npm; Linux usa apt/bootstrap + npm). `run providers` é portável e roda **antes de tudo** dentro de
 perfis `run windows`/`run vps`/`run cachyos` (fase 0). `run all` detecta o OS e despacha para o perfil da máquina.
+
+### UI local (`--ui`, ADR 0013)
+
+| Dimensão | Windows 11 | Ubuntu/Debian (inclui Server) | Arch/CachyOS |
+| :--- | :--- | :--- | :--- |
+| Ativação no CLI | `--ui` opt-in (`ENVCTL_UI=auto\|on\|off`) | idem | idem |
+| Day-0 (bootstrap) | gráfico interativo → abre a UI automaticamente; `-NoUI` desliga, `-UINoOpen` imprime URL | headless/SSH → permanece texto; `--no-ui` desliga, `--ui` força | gráfico → abre automaticamente; `--no-ui` desliga |
+| Sem display / SSH | `ssh -L <porta>:127.0.0.1:<porta> <host>` + link one-time (5 min) | idem (Ubuntu Server sempre headless) | idem |
+| Segurança | loopback literal `127.0.0.1`, check-mode + CSRF, undo 3 s, backups `.bak.*` restauráveis | idem | idem |
+| Binário | assets `configs/web/` via `//go:embed all:configs`, `CGO_ENABLED=0` | idem | idem |
 
 ### Fase 0 — `run providers`
 
@@ -169,7 +179,7 @@ Levantamento do que o `envctl` provisiona hoje contra as stacks de uso real.
 | Redis | — | **cancelado** — virá por skill específica |
 | SQLite | `sqlite3` (CLI) | **cancelado** — virá por skill específica |
 | Docker | Windows: Docker Desktop · Ubuntu: `docker.io` · Arch: docker trio · **`hadolint`** (bootstrap/release + winget) | — |
-| Cursor IDE | Windows (winget) · Arch (paru) | — (é o editor padronizado; habilita `/ide` + `get_diagnostics`) |
+| Cursor IDE | Arch (paru) | — (editor padronizado no Arch; Windows não provisiona mais) |
 | RAG / automações | libs de agente (`requests`, `bs4`, `pypdf`, `openpyxl`, `lxml`, `docx`, `yaml`) | libs de RAG pertencem ao venv do projeto (`uv`) |
 | N8N | — | npm-based: pertence ao projeto (`bunx`/`npx`) |
 | Gaming / debloat | perfil `run cachyos` inclui gaming (40 pkgs + Eden AppImage pinned download: `gaming.yaml` + `run gaming` baixa o build legacy/standard conforme AVX2; `cpu-capability` INFO no doctor) · presets `gaming.conf`/`MangoHud.conf` + configs dos 9 emuladores (`configs/emulators/`, seed `seed_if_missing`, paridade com a auditoria) · `run gaming` provisiona via sudo interativo: kernel cmdline (`/etc/default/limine`), kwinrc bypass (`scx_lavd` direto, sem `scx_loader`; sem LACT — ambos removidos) · `doctor` seção Gaming (opt-in via Steam: pacotes + regras do ananicy + 4 serviços + `sched_ext` + cmdline em 3 tiers — universal, AMD só com `amdgpu`, panic em `INFO` — + RADV + os 2 presets + multilib + tuning privilegiado em `INFO` (`lact-config`, `scx-loader-config`, `kwinrc-compositing`) + configs de emuladores em `INFO` (10: dolphin/retroarch/ppsspp/pcsx2/duckstation/azahar/eden/cemu/snes9x/rmg, renderer Vulkan)) · `doctor` seção Performance reporta `.pacnew` pendentes em `INFO` · manual restante: BIOS/keys dos emus (legal, dump do console) e ROMs · 8 tweaks Windows (6 DWord + 2 módulos PowerShell) + perfil `run windows` inclui debloat (99 tweaks Windows: telemetria/privacidade/gaming/Appx/serviços/startup/OneDrive/Teredo/power; `doctor` agrega por categoria em `INFO`, nunca `--fix`) · manual restante no Windows: `.wslconfig`, Copilot/Recall e Xbox suite documentados no repo | — |

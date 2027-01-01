@@ -3,11 +3,13 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 
 	"github.com/eajdias/envctl/internal/domain/entity"
+	"github.com/eajdias/envctl/internal/infra/uiweb"
 	"github.com/eajdias/envctl/internal/usecase"
 )
 
@@ -76,6 +78,12 @@ func newDoctorCmd() *cobra.Command {
 		Short: "Audit and verify the health of your Windows 11 / Ubuntu Linux / OpenCode environment",
 		Long:  `Performs comprehensive diagnostic checks across packages, configs, git, env vars, and skills. Use --fix to automatically remediate any issues.`,
 		Run: func(cmd *cobra.Command, args []string) {
+			if enabled, noOpen := uiRequested(uiFlag, uiNoOpen, os.Getenv, uiweb.Headless()); enabled {
+				if err := runDoctorWithUI(cmd.Context(), defaultUIRuntime(), noOpen); err != nil {
+					pterm.Error.Printf("%v\n", err)
+				}
+				return
+			}
 			PrintBanner()
 			pterm.DefaultHeader.WithFullWidth().Println("Running Environment Health Diagnostics (Doctor)")
 

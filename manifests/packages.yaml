@@ -294,12 +294,6 @@ packages:
     os: windows
     category: desktop-apps
 
-  - id: Anysphere.Cursor
-    name: Cursor IDE (standardized editor)
-    type: winget
-    os: windows
-    category: desktop-apps
-
   - id: 7zip.7zip
     name: 7-Zip Archiver
     type: winget
@@ -308,12 +302,6 @@ packages:
 
   - id: voidtools.Everything
     name: Everything File Search Engine
-    type: winget
-    os: windows
-    category: desktop-apps
-
-  - id: Google.Chrome
-    name: Google Chrome
     type: winget
     os: windows
     category: desktop-apps

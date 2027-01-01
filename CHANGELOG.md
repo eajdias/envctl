@@ -13,8 +13,43 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.3.0](https://github.com/eajdias/envctl/compare/v2.2.0...v2.3.0) (2027-01-01)
+
+### Added
+
+- **UI local (`envctl <comando> --ui`, ADR 0013):** o binário agora embute um
+  console web em `configs/web/` (`//go:embed all:configs`, segue
+  `CGO_ENABLED=0` e offline). `doctor --ui` abre a auditoria em modo inspeção
+  (read-only) com **progresso ao vivo durante o audit** (cada check aparece via
+  SSE conforme termina, com barra indeterminada e tempo decorrido; `audit.done`
+  encerra a fase), erros antes de avisos, diffs, check-mode com os comandos
+  exatos, janela de undo de 3 s antes de escrever, e lista de backups `.bak.*`
+  restauráveis; `run <perfil|subsistema> --ui` transmite eventos SSE
+  (`run.step`, `run.outcome` changed/skipped/failed, `run.done`). Sem `--ui`
+  (ou `ENVCTL_UI=auto|on|off`) o CLI continua byte-idêntico.
+- **Segurança do servidor local:** bind literal `127.0.0.1`, porta efêmera,
+  validação de `Host`/`Origin`/`Sec-Fetch-Site`, código one-time de 256 bits
+  (5 min) → cookies `HttpOnly`/`SameSite=Strict` por porta + header
+  `X-Envctl-CSRF` em mutações, CSP `default-src 'none'`, sessão apenas em
+  memória; em headless/SSH imprime `ssh -L <porta>:127.0.0.1:<porta> <host>` +
+  link one-time em vez de falhar.
+- **Day-0 com UI automática:** `bootstrap.ps1`/`bootstrap.sh` detectam sessão
+  gráfica interativa e passam `--ui` ao envctl (opt-out `-NoUI`/`--no-ui`;
+  `-UI`/`--ui` forçam; `-UINoOpen`/`--ui-no-open` só imprimem o link). Usuário
+  novo roda o one-liner do GitHub e já vê a UI sem clonar nem baixar nada à mão.
+- **`entity.Diagnostic` estruturado:** campos opcionais `code`, `depends_on` e
+  `primary_action` + `SuppressDependents`; `repository.ProgressReporter` e
+  `ProgressEvent` como contrato de progresso; diagnósticos legados têm `Code`
+  derivado e `PrimaryAction` extraído de `FixHint` simples (`envctl run <sub>`).
+
 ### Changed
 
+- **Provisioning enxuto (2027-01-01):** `Anysphere.Cursor` (Windows; o
+  `cursor-bin` do Arch permanece) e `Google.Chrome` saíram de
+  `manifests/packages.yaml`; o check `Browser / Google Chrome` do `doctor` foi
+  removido (o MCP `chrome-devtools` não é mais usado — navegação pontual via
+  ferramentas nativas do OpenCode; automação determinística segue com `pw` +
+  Playwright Chromium, cujo check próprio continua).
 - **Windows: Node latest via winget + globals npm fora do mise (ADR 0011):**
   o Node global passa a ser `OpenJS.NodeJS` (canal latest, sem LTS pinado) e
   o Python sobe para o minor mais novo do winget (`Python.Python.3.15`).
