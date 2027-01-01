@@ -83,8 +83,8 @@ O `envctl` transforma qualquer VPS remota em um **trabalhador autônomo de IA** 
 
 ### 1. Preparação da VPS (Executado apenas uma vez):
 ```bash
-# No notebook local, execute o provisionamento na VPS via SSH:
-ssh minha-vps 'curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash'
+# No notebook local, execute o provisionamento na VPS via SSH (o bootstrap sem args só instala + audita read-only; `run vps` aplica o perfil):
+ssh minha-vps 'curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash -s -- run vps'
 ```
 
 ### 2. Execução Não-Interativa de Tarefas (`opencode run`):

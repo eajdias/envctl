@@ -30,6 +30,7 @@ Além do gate Go acima, mudanças no console web (`internal/infra/uiweb`,
 
 ```bash
 go test ./internal/domain/... ./internal/infra/uiweb ./internal/usecase ./internal/ui/cli -v
+go test ./internal/usecase -run 'TestSaveAudit|TestLoadLatest|TestDoctorAuditUseCaseHistory' -v
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/envctl
 # prova viva do servidor local (binário real em headless):
 # 1. envctl doctor --ui --ui-no-open  -> imprime ssh -L <porta>:127.0.0.1:<porta> + link one-time

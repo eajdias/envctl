@@ -243,6 +243,11 @@ func runDoctorWithUI(ctx context.Context, rt uiRuntime, noOpen bool) error {
 	if _, err := sess.uc.Audit(ctx); err != nil {
 		return err
 	}
+	if appCtx != nil && appCtx.DoctorAuditUC != nil {
+		if path := appCtx.DoctorAuditUC.LastSnapshotPath(); path != "" {
+			fmt.Fprintf(rt.out, "Auditoria salva em: %s\n", path)
+		}
+	}
 	return waitConsole(ctx, sess)
 }
 

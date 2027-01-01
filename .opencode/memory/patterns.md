@@ -21,3 +21,5 @@
 - 2027-01-01 ✅ Console web local (ADR 0013): servidor net/http em loopback literal + SSE + assets em configs/web/ (//go:embed all:configs, CGO_ENABLED=0); segurança bloqueante (Host/Origin/Sec-Fetch-Site, code one-time 5 min -> cookie HttpOnly/SameSite=Strict por porta + X-Envctl-CSRF, CSP default-src 'none'); mutação só via check-mode com undo de 3 s chamando os usecases de run; Day-0 no bootstrap detecta GUI e passa --ui (-NoUI/--no-ui/-UINoOpen).
 - 2027-01-01 ✅ Quando o doctor precisar de progresso ao vivo: observer no addDiag (SetDiagnosticObserver) + EventAuditDone + auditing no /api/console, com barra indeterminada e contador ao vivo — SSE sozinho não basta se os eventos só saem no fim.
 
+
+- 2027-01-01 ✅ Day-0 somente leitura (ADR 0014): bootstrap sem args instala o envctl, roda doctor --diff (read-only), salva snapshot em ~/.envctl/audits/(audit-<ts>.json + latest.json, consulta por doctor --last) e abre a UI em desktop (--ui); provisionar só é explícito (-Command run / run ... / UI check-mode).

@@ -54,9 +54,13 @@ A meta operacional é **0 WARN / 0 ERROR** no doctor. Um WARN nunca é ruído:
 ou é drift real a corrigir, ou o manifesto precisa mudar — a decisão é
 explícita, nunca silenciosa.
 
-**Dia-0** (máquina nova): one-liner de bootstrap → perfil completo
-(`run all`). **Dia-2** (já provisionada): subsistemas específicos
-(`run shell`, `run skills`, …) e `doctor` como fonte da verdade do estado.
+**Dia-0** (máquina nova): one-liner de bootstrap instala o binário, roda a
+auditoria **read-only** (`doctor --diff`, snapshot em `~/.envctl/audits/`) e
+abre a UI em modo inspeção — nenhum provisionamento automático. Aplicar é
+explícito: pela UI (check-mode + undo) ou `run all` / `run <subsistema>`.
+**Dia-2** (já provisionada): subsistemas específicos (`run shell`,
+`run skills`, …), `doctor` como fonte da verdade do estado e `doctor --last`
+para reler o último snapshot salvo.
 
 ## 4. Duas dimensões, um contrato: OS × agente
 

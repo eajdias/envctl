@@ -9,9 +9,18 @@ O `envctl` oferece garantias estritas de estabilidade operacional, idempotência
 O comando `envctl doctor` realiza uma varredura completa em todos os subsistemas da máquina para verificar a conformidade com o estado desejado definido nos manifestos:
 
 ```bash
-# Executa a auditoria completa
+# Executa a auditoria completa (read-only; salva snapshot automaticamente)
 envctl doctor
 ```
+
+### Snapshot da auditoria (`~/.envctl/audits/`)
+Cada auditoria concluída (CLI, UI ou `--fix`) grava
+`~/.envctl/audits/audit-YYYYMMDD-HHMMSS.json` e atualiza `latest.json` com
+schema versionado (`schema`, `generated_at`, `envctl_version`, `report` com
+diagnósticos/configs e `diffs` quando `--diff` está ativo). `envctl doctor
+--last` reexibe o último snapshot sem rodar a auditoria; o histórico fica
+disponível para consultas futuras. Falha ao salvar snapshot é apenas WARN de
+log e nunca derruba a auditoria. ADR 0014.
 
 ### Categorias de Diagnóstico Inspecionadas:
 1. **Ambiente & Sistema Operacional**:

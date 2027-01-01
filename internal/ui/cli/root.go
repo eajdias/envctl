@@ -143,6 +143,12 @@ func InitApp(embeddedFS fs.FS, version string) {
 		CleanupOpenCodeUC:    usecase.NewCleanupOpenCodeUseCase(fsManager, fileLogger),
 	}
 
+	// Persist every completed audit under ~/.envctl/audits/ so `doctor --last`
+	// and future features can consult the latest findings without re-auditing.
+	if historyDir, err := fsManager.ExpandUserPath("~/.envctl"); err == nil {
+		appCtx.DoctorAuditUC.SetHistoryDir(historyDir)
+	}
+
 	// The doctor's freshness audit compares the running binary against the repo
 	// checkout; wire the ldflags-injected version through so it can.
 	appCtx.DoctorAuditUC.SetEnvctlVersion(appVersion)
