@@ -24,7 +24,7 @@ type fakeUpdateEnv struct {
 
 func (f *fakeUpdateEnv) installedVersion(binary string) string { return f.installed[binary] }
 
-func (f *fakeUpdateEnv) latestVersion(_ UpdateGroup, target string) string {
+func (f *fakeUpdateEnv) latestVersion(_ UpdateGroup, target, _ string) string {
 	return f.latest[target]
 }
 
@@ -50,55 +50,117 @@ func (f *fakeUpdateEnv) wasApplied(target string) bool {
 }
 
 // The manifest already carries "@latest" in some install_target values, so the
-// command must not append a second one. Both halves pin: `install` resolves
-// the version, `use -g` activates it (an install without the pin leaves an
-// orphan shim — installed, not active, off PATH).
+// command must not append a second one.
 func TestUpdateCommandIsWellFormed(t *testing.T) {
-	if got := updateCommand(GroupMise, "npm:typescript"); got != "mise install --yes npm:typescript@latest && mise use -g npm:typescript@latest" {
-		t.Errorf("mise npm-backend command = %q", got)
-	}
-	if got := updateCommand(GroupMise, "npm:typescript@latest"); got != "mise install --yes npm:typescript@latest && mise use -g npm:typescript@latest" {
-		t.Errorf("a target already ending in @latest must not double it: %q", got)
-	}
-	if got := updateCommand(GroupMise, "node"); got != "mise install --yes node@latest && mise use -g node@latest" {
-		t.Errorf("mise command = %q", got)
+	if got := updateCommand(GroupWinget, "OpenJS.NodeJS"); got != "winget upgrade --id OpenJS.NodeJS --exact --accept-package-agreements --accept-source-agreements" {
+		t.Errorf("winget command = %q", got)
 	}
 	if got := updateCommand(GroupUV, "pytest"); got != "uv tool upgrade pytest" {
 		t.Errorf("uv command = %q", got)
 	}
+	if got := updateCommand(GroupNpm, "typescript"); got != "npm install -g typescript@latest" {
+		t.Errorf("npm command = %q", got)
+	}
+	if got := updateCommand(GroupNpm, "@playwright/cli"); got != "npm install -g @playwright/cli@latest" {
+		t.Errorf("npm scoped command = %q", got)
+	}
+	if got := updateCommand(GroupNpm, "typescript@latest"); got != "npm install -g typescript@latest" {
+		t.Errorf("npm @latest must not double: %q", got)
+	}
 }
 
-// node@24.19.0 is a providers entry pinning the Node runtime, not a tool with a
-// newer version to move to.
-func TestUpdateExcludesProvidersRuntimeEntries(t *testing.T) {
+// Winget joins the inventory only under the explicit --only winget opt-in,
+// and only for entries that carry a check command (desktop apps without one
+// have no binary to probe, so they stay out even then).
+func TestUpdateCollectRequiresWingetOptIn(t *testing.T) {
 	uc := NewUpdateUseCase(&fakeUpdateEnv{
 		installed: map[string]string{}, latest: map[string]string{},
 		failOn: map[string]error{}, binaryOf: map[string]string{},
 	})
+	pkgs := []entity.Package{
+		{ID: "OpenJS.NodeJS", Type: entity.PackageTypeWinget, OS: "windows", CheckCommand: "node -v"},
+		{ID: "Google.Chrome", Type: entity.PackageTypeWinget, OS: "windows"},
+		{ID: "typescript", Type: entity.PackageTypeNpm, OS: "windows", CheckCommand: "tsc --version"},
+	}
 
-	candidates := uc.collect([]entity.Package{
-		{ID: "node@24.19.0", Type: entity.PackageTypeMise, CheckCommand: "node --version"},
-		{ID: "npm:typescript", Type: entity.PackageTypeMise, CheckCommand: "tsc --version"},
-	})
-
-	for _, c := range candidates {
-		if c.ID == "node@24.19.0" {
-			t.Errorf("providers runtime entry leaked into the inventory: %+v", c)
+	without := uc.collect(pkgs, false)
+	for _, c := range without {
+		if c.Group == GroupWinget {
+			t.Errorf("winget entry leaked into the default inventory: %+v", c)
 		}
 	}
-	if len(candidates) != 1 {
-		t.Errorf("candidates = %+v, want only npm:typescript", candidates)
+	if len(without) != 1 || without[0].ID != "typescript" {
+		t.Errorf("default candidates = %+v, want only typescript", without)
+	}
+
+	with := uc.collect(pkgs, true)
+	found := false
+	for _, c := range with {
+		if c.ID == "OpenJS.NodeJS" && c.Group == GroupWinget {
+			found = true
+		}
+		if c.ID == "Google.Chrome" {
+			t.Errorf("winget entry without check_command leaked in: %+v", c)
+		}
+	}
+	if !found {
+		t.Errorf("opt-in candidates = %+v, want OpenJS.NodeJS as GroupWinget", with)
 	}
 }
 
-// Package and LSP entries once named different mise-backed targets; with the
-// LSP subsystem removed, collect() only reads packages. A target already
-// current must not be touched.
+func TestWingetAvailableVersion(t *testing.T) {
+	en := "Name     Id            Version Available Source\n------------------------------------------\nNode.js  OpenJS.NodeJS 22.0.0  24.1.0    winget\n"
+	if got := wingetAvailableVersion(en, "OpenJS.NodeJS"); got != "24.1.0" {
+		t.Errorf("en table: got %q, want 24.1.0", got)
+	}
+	pt := "Nome    Id            Versão Disponível Fonte\n------------------------------------------\nNode.js OpenJS.NodeJS 22.0.0 24.1.0    winget\n"
+	if got := wingetAvailableVersion(pt, "OpenJS.NodeJS"); got != "24.1.0" {
+		t.Errorf("pt table: got %q, want 24.1.0", got)
+	}
+	if got := wingetAvailableVersion("No newer package versions available.\n", "OpenJS.NodeJS"); got != "" {
+		t.Errorf("current output: got %q, want empty", got)
+	}
+	if got := wingetAvailableVersion(en, "Other.Id"); got != "" {
+		t.Errorf("unknown id: got %q, want empty", got)
+	}
+}
+
+func TestUpdateWingetOptInApplies(t *testing.T) {
+	env := &fakeUpdateEnv{
+		installed: map[string]string{"node": "22.0.0"},
+		latest:    map[string]string{"OpenJS.NodeJS": "24.1.0"},
+		appliedTo: map[string]string{"OpenJS.NodeJS": "24.1.0"},
+		failOn:    map[string]error{},
+		binaryOf:  map[string]string{"OpenJS.NodeJS": "node"},
+	}
+	uc := NewUpdateUseCase(env)
+
+	result, err := uc.Execute(context.Background(), UpdateInventory{
+		Packages: []entity.Package{
+			{ID: "OpenJS.NodeJS", Type: entity.PackageTypeWinget, OS: "windows", CheckCommand: "node -v"},
+			{ID: "typescript", Type: entity.PackageTypeNpm, OS: "windows", CheckCommand: "tsc --version"},
+		},
+	}, UpdateOptions{Only: GroupWinget})
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if len(result.Applied) != 1 || result.Applied[0].ID != "OpenJS.NodeJS" {
+		t.Fatalf("applied = %+v, want only OpenJS.NodeJS", result.Applied)
+	}
+	if result.Applied[0].From != "22.0.0" || result.Applied[0].To != "24.1.0" {
+		t.Errorf("applied outcome = %+v, want 22.0.0 -> 24.1.0", result.Applied[0])
+	}
+	if env.wasApplied("typescript") {
+		t.Error("--only winget must not touch npm tools")
+	}
+}
+
+// collect() reads packages only. A target already current must not be touched.
 func TestUpdateCollectsOnlyAutomatableGroups(t *testing.T) {
 	uc := NewUpdateUseCase(&fakeUpdateEnv{installed: map[string]string{}, latest: map[string]string{}, failOn: map[string]error{}, binaryOf: map[string]string{}})
 
 	candidates := uc.collect([]entity.Package{
-		{ID: "npm:typescript", Type: entity.PackageTypeMise, OS: "arch,cachyos", CheckCommand: "tsc --version"},
+		{ID: "typescript", Type: entity.PackageTypeNpm, OS: "windows", CheckCommand: "tsc --version"},
 		{ID: "pytest", Type: entity.PackageTypePip, OS: "arch,cachyos", CheckCommand: "pytest --version"},
 		// Every OS package manager must stay out: upgrading a subset through
 		// pacman is a partial upgrade, which Arch forbids outright.
@@ -106,13 +168,13 @@ func TestUpdateCollectsOnlyAutomatableGroups(t *testing.T) {
 		{ID: "git", Type: entity.PackageTypeApt, OS: "debian,ubuntu", CheckCommand: "git --version"},
 		{ID: "7zip", Type: entity.PackageTypeWinget, OS: "windows", CheckCommand: "7z --version"},
 		{ID: "cachyos-settings", Type: entity.PackageTypeParu, OS: "arch,cachyos", CheckCommand: "cachyos-settings --version"},
-	})
+	}, false)
 
 	got := map[string]UpdateGroup{}
 	for _, c := range candidates {
 		got[c.ID] = c.Group
 	}
-	want := map[string]UpdateGroup{"npm:typescript": GroupMise, "pytest": GroupUV}
+	want := map[string]UpdateGroup{"typescript": GroupNpm, "pytest": GroupUV}
 	if len(got) != len(want) {
 		t.Fatalf("candidates = %v, want exactly %v", got, want)
 	}
@@ -126,27 +188,27 @@ func TestUpdateCollectsOnlyAutomatableGroups(t *testing.T) {
 func TestUpdateAppliesBehindVersionsAndSkipsCurrent(t *testing.T) {
 	env := &fakeUpdateEnv{
 		installed: map[string]string{"tsc": "5.4.2", "prettier": "3.1.0", "pytest": "9.0.0"},
-		latest:    map[string]string{"npm:typescript": "5.9.2", "npm:prettier": "3.1.0", "pytest": "9.1.1"},
-		appliedTo: map[string]string{"npm:typescript": "5.9.2", "pytest": "9.1.1"},
+		latest:    map[string]string{"typescript": "5.9.2", "prettier": "3.1.0", "pytest": "9.1.1"},
+		appliedTo: map[string]string{"typescript": "5.9.2", "pytest": "9.1.1"},
 		failOn:    map[string]error{},
-		binaryOf:  map[string]string{"npm:typescript": "tsc", "pytest": "pytest"},
+		binaryOf:  map[string]string{"typescript": "tsc", "pytest": "pytest"},
 	}
 	uc := NewUpdateUseCase(env)
 
 	result, err := uc.Execute(context.Background(), UpdateInventory{
 		Packages: []entity.Package{
-			{ID: "npm:typescript", Type: entity.PackageTypeMise, CheckCommand: "tsc --version"},
-			{ID: "npm:prettier", Type: entity.PackageTypeMise, CheckCommand: "prettier --version"},
+			{ID: "typescript", Type: entity.PackageTypeNpm, CheckCommand: "tsc --version"},
+			{ID: "prettier", Type: entity.PackageTypeNpm, CheckCommand: "prettier --version"},
 		},
 	}, UpdateOptions{})
 
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	if len(result.Applied) != 1 || result.Applied[0].ID != "npm:typescript" {
+	if len(result.Applied) != 1 || result.Applied[0].ID != "typescript" {
 		t.Fatalf("applied = %+v, want only npm:typescript", result.Applied)
 	}
-	if env.wasApplied("npm:prettier") {
+	if env.wasApplied("prettier") {
 		t.Error("prettier is already current and must not be touched")
 	}
 	if result.Applied[0].From != "5.4.2" || result.Applied[0].To != "5.9.2" {
@@ -157,15 +219,15 @@ func TestUpdateAppliesBehindVersionsAndSkipsCurrent(t *testing.T) {
 func TestUpdateDryRunNeverApplies(t *testing.T) {
 	env := &fakeUpdateEnv{
 		installed: map[string]string{"tsc": "5.4.2"},
-		latest:    map[string]string{"npm:typescript": "5.9.2"},
-		appliedTo: map[string]string{"npm:typescript": "5.9.2"},
+		latest:    map[string]string{"typescript": "5.9.2"},
+		appliedTo: map[string]string{"typescript": "5.9.2"},
 		failOn:    map[string]error{},
-		binaryOf:  map[string]string{"npm:typescript": "tsc", "pytest": "pytest"},
+		binaryOf:  map[string]string{"typescript": "tsc", "pytest": "pytest"},
 	}
 	uc := NewUpdateUseCase(env)
 
 	result, err := uc.Execute(context.Background(), UpdateInventory{
-		Packages: []entity.Package{{ID: "npm:typescript", Type: entity.PackageTypeMise, CheckCommand: "tsc --version"}},
+		Packages: []entity.Package{{ID: "typescript", Type: entity.PackageTypeNpm, CheckCommand: "tsc --version"}},
 	}, UpdateOptions{DryRun: true})
 
 	if err != nil {
@@ -174,8 +236,8 @@ func TestUpdateDryRunNeverApplies(t *testing.T) {
 	if len(env.applied) != 0 {
 		t.Errorf("dry run applied %v, want nothing", env.applied)
 	}
-	if len(result.Planned) != 1 || !strings.Contains(result.Planned[0].Command, "mise install --yes npm:") || !strings.Contains(result.Planned[0].Command, "mise use -g npm:") {
-		t.Fatalf("planned = %+v, want one mise install+pin command", result.Planned)
+	if len(result.Planned) != 1 || !strings.Contains(result.Planned[0].Command, "npm install -g typescript@latest") {
+		t.Fatalf("planned = %+v, want one npm install -g command", result.Planned)
 	}
 }
 
@@ -187,12 +249,12 @@ func TestUpdateUnknownLatestUpdatesNothing(t *testing.T) {
 		latest:    map[string]string{}, // registry unreachable
 		appliedTo: map[string]string{},
 		failOn:    map[string]error{},
-		binaryOf:  map[string]string{"npm:typescript": "tsc", "pytest": "pytest"},
+		binaryOf:  map[string]string{"typescript": "tsc", "pytest": "pytest"},
 	}
 	uc := NewUpdateUseCase(env)
 
 	result, err := uc.Execute(context.Background(), UpdateInventory{
-		Packages: []entity.Package{{ID: "npm:typescript", Type: entity.PackageTypeMise, CheckCommand: "tsc --version"}},
+		Packages: []entity.Package{{ID: "typescript", Type: entity.PackageTypeNpm, CheckCommand: "tsc --version"}},
 	}, UpdateOptions{})
 
 	if err != nil {
@@ -210,24 +272,24 @@ func TestUpdateUnknownLatestUpdatesNothing(t *testing.T) {
 func TestUpdateFailureIsIsolatedPerTool(t *testing.T) {
 	env := &fakeUpdateEnv{
 		installed: map[string]string{"pytest": "9.0.0", "tsc": "5.4.2"},
-		latest:    map[string]string{"pytest": "9.1.1", "npm:typescript": "5.9.2"},
-		appliedTo: map[string]string{"npm:typescript": "5.9.2"},
+		latest:    map[string]string{"pytest": "9.1.1", "typescript": "5.9.2"},
+		appliedTo: map[string]string{"typescript": "5.9.2"},
 		failOn:    map[string]error{"pytest": errors.New("network down")},
-		binaryOf:  map[string]string{"npm:typescript": "tsc", "pytest": "pytest"},
+		binaryOf:  map[string]string{"typescript": "tsc", "pytest": "pytest"},
 	}
 	uc := NewUpdateUseCase(env)
 
 	result, err := uc.Execute(context.Background(), UpdateInventory{
 		Packages: []entity.Package{
 			{ID: "pytest", Type: entity.PackageTypePip, CheckCommand: "pytest --version"},
-			{ID: "npm:typescript", Type: entity.PackageTypeMise, CheckCommand: "tsc --version"},
+			{ID: "typescript", Type: entity.PackageTypeNpm, CheckCommand: "tsc --version"},
 		},
 	}, UpdateOptions{})
 
 	if err != nil {
 		t.Fatalf("a per-tool failure must not fail the run: %v", err)
 	}
-	if len(result.Applied) != 1 || result.Applied[0].ID != "npm:typescript" {
+	if len(result.Applied) != 1 || result.Applied[0].ID != "typescript" {
 		t.Errorf("applied = %+v, want npm:typescript to still go through", result.Applied)
 	}
 	if len(result.Failed) != 1 || result.Failed[0].ID != "pytest" {
@@ -241,16 +303,16 @@ func TestUpdateFailureIsIsolatedPerTool(t *testing.T) {
 func TestUpdateFilterNarrowsToOneGroup(t *testing.T) {
 	env := &fakeUpdateEnv{
 		installed: map[string]string{"tsc": "5.4.2", "pytest": "9.0.0"},
-		latest:    map[string]string{"npm:typescript": "5.9.2", "pytest": "9.1.1"},
-		appliedTo: map[string]string{"npm:typescript": "5.9.2", "pytest": "9.1.1"},
+		latest:    map[string]string{"typescript": "5.9.2", "pytest": "9.1.1"},
+		appliedTo: map[string]string{"typescript": "5.9.2", "pytest": "9.1.1"},
 		failOn:    map[string]error{},
-		binaryOf:  map[string]string{"npm:typescript": "tsc", "pytest": "pytest"},
+		binaryOf:  map[string]string{"typescript": "tsc", "pytest": "pytest"},
 	}
 	uc := NewUpdateUseCase(env)
 
 	_, err := uc.Execute(context.Background(), UpdateInventory{
 		Packages: []entity.Package{
-			{ID: "npm:typescript", Type: entity.PackageTypeMise, CheckCommand: "tsc --version"},
+			{ID: "typescript", Type: entity.PackageTypeNpm, CheckCommand: "tsc --version"},
 			{ID: "pytest", Type: entity.PackageTypePip, CheckCommand: "pytest --version"},
 		},
 	}, UpdateOptions{Only: GroupUV})
@@ -261,8 +323,8 @@ func TestUpdateFilterNarrowsToOneGroup(t *testing.T) {
 	if !env.wasApplied("pytest") {
 		t.Error("--only uv must still update pytest")
 	}
-	if env.wasApplied("npm:typescript") {
-		t.Error("--only uv must not touch mise tools")
+	if env.wasApplied("typescript") {
+		t.Error("--only uv must not touch npm tools")
 	}
 }
 
@@ -272,7 +334,7 @@ func TestUpdateListDoesNotQueryLatest(t *testing.T) {
 	uc := NewUpdateUseCase(env)
 
 	if _, err := uc.Execute(context.Background(), UpdateInventory{
-		Packages: []entity.Package{{ID: "npm:typescript", Type: entity.PackageTypeMise, CheckCommand: "tsc --version"}},
+		Packages: []entity.Package{{ID: "typescript", Type: entity.PackageTypeNpm, CheckCommand: "tsc --version"}},
 	}, UpdateOptions{List: true}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -286,7 +348,7 @@ type countingUpdateEnv struct {
 	queried map[string]bool
 }
 
-func (c *countingUpdateEnv) latestVersion(_ UpdateGroup, target string) string {
+func (c *countingUpdateEnv) latestVersion(_ UpdateGroup, target, _ string) string {
 	c.queried[target] = true
 	return ""
 }

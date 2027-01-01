@@ -13,6 +13,42 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Changed
+
+- **Windows: Node latest via winget + globals npm fora do mise (ADR 0011):**
+  o Node global passa a ser `OpenJS.NodeJS` (canal latest, sem LTS pinado) e
+  o Python sobe para o minor mais novo do winget (`Python.Python.3.15`).
+  pnpm, `@playwright/cli`, typescript, prettier e `@taplo/cli` viram o novo
+  tipo `npm` (`npm install -g`, prefixo default `%APPDATA%\npm`), renovados
+  em `@latest` pelo `envctl update` (grupo `npm`). Atualizar o Node não apaga
+  mais os pacotes globais, que antes moravam no prefixo da versão do mise.
+- **mise só por projeto, em todo OS (ADR 0011 + 0012):** a Fase 0 não roda
+  mais `mise use -g` de Node em plataforma nenhuma. No Linux, Node e Go
+  globais passam a ser tarball oficial **latest** (`~/.local` e
+  `~/.local/go`, no bootstrap e na Fase 0) e os globals viram `type: npm`
+  também no Debian/Ubuntu.
+- **`envctl update --only winget`:** opt-in para manter a camada latest do
+  Windows — upgrade dos pacotes winget declarados no manifesto, um `--id` por
+  vez (nunca `--all`); o update default continua sem tocar gerenciador de SO.
+- **Primeiro uso:** `--dry-run` nos perfis (`run all/windows/vps/cachyos`) e
+  nos subcomandos de pacotes/extras (steps de escrita sem preview são listados
+  e pulados); debloat do perfil Windows vira opt-in (`--with-debloat`);
+  subcomando de pacotes sem nada aplicável ao OS avisa em vez de "0 pacotes"
+  seco; fechamento de perfil orienta terminal novo e restart do OpenCode.
+- **PATH pós-winget vale na mesma execução:** `RefreshWindowsPath` recarrega
+  o PATH do processo do registry após installs via winget, e `run shell`
+  garante `%APPDATA%\npm` no PATH do usuário (auditado pelo doctor).
+
+### Removed
+
+- **Código morto dos providers:** o campo `npmPkg` (sempre vazio — os dois
+  providers têm instalador próprio) e os ramos de install/update via mise que
+  ele alimentava saem do `provision_providers.go`, sem camada de compatibilidade.
+- **Fim do caminho mise-global no Linux:** `MiseManager`, o `legacy_sweep` de
+  shims pré-mise, o grupo `mise` do `envctl update`, o tipo `mise` e o
+  subcomando `run mise` são removidos — nenhum manifesto provisiona runtime
+  global via mise mais.
+
 ## [2.2.0](https://github.com/eajdias/envctl/compare/v2.1.5...v2.2.0) (2026-12-11)
 
 ### Changed

@@ -19,10 +19,12 @@ import (
 )
 
 // ProvisionBootstrapUseCase installs the Linux toolchain required to replicate
-// the global OpenCode environment on Ubuntu servers: mise + Node (non-Arch
+// the global OpenCode environment on Ubuntu servers: mise binary (per-project)
+// + Node tarball (non-Arch
 // only; on Arch pacman owns Node/Go/pnpm and Python centralizes on uv)
 // (gh, delta, yq, uv, ruff, golangci-lint, fd).
-// It is a no-op on Windows, where winget packages + mise cover the toolchain.
+// It is a no-op on Windows, where winget + npm cover the global toolchain
+// (mise there is per-project pinning only).
 type ProvisionBootstrapUseCase struct {
 	fsManager    *filesystem.FileSystemManager
 	envManager   *environment.WindowsEnvManager
@@ -319,7 +321,7 @@ func (uc *ProvisionBootstrapUseCase) Execute(ctx context.Context) (*BootstrapRes
 		result.Diagnostics = append(result.Diagnostics, entity.OK(
 			"LinuxBootstrap",
 			"toolchain bootstrap",
-			"Skipped on Windows (toolchain provisioned via winget packages + mise)",
+			"Skipped on Windows (toolchain provisioned via winget + npm; mise per-project)",
 		))
 		return result, nil
 	}
@@ -338,34 +340,17 @@ func (uc *ProvisionBootstrapUseCase) Execute(ctx context.Context) (*BootstrapRes
 			"curl -fsSL https://mise.run | sh")
 	}
 
-	// 2. Node.js LTS + pnpm via mise (mirrors the Windows pin from packages.yaml). Idempotent.
-	nodeSpec := "node@24.19.0"
-	if pkgs, err := uc.manifestRepo.LoadPackages(); err == nil {
-		for _, p := range pkgs {
-			if p.Type == entity.PackageTypeMise && strings.HasPrefix(p.ID, "node@") {
-				nodeSpec = p.ID
-				break
-			}
-		}
-	}
-	if !isArch && uc.hasTool(ctx, "mise") {
-		uc.logger.Info("LinuxBootstrap: ensuring Node.js %s + pnpm via mise", nodeSpec)
-		out, err := uc.runShell(ctx, "mise use -g "+nodeSpec+" pnpm")
-		if err != nil {
-			uc.logger.Error("LinuxBootstrap: mise install failed: %s (%s)", out, err)
-			result.Diagnostics = append(result.Diagnostics, entity.Warn(
-				"LinuxBootstrap",
-				"Node.js + pnpm",
-				fmt.Sprintf("mise install failed: %v (%s)", err, out),
-				"Run 'mise use -g "+nodeSpec+" pnpm' manually",
-			))
-		} else {
-			result.Diagnostics = append(result.Diagnostics, entity.OK(
-				"LinuxBootstrap",
-				"Node.js + pnpm",
-				"Provisioned via mise ("+nodeSpec+" + pnpm)",
-			))
-		}
+	// 2. Node.js latest (official tarball into ~/.local) + pnpm via npm.
+	// Mirrors Phase 0 (providers installs the same tarball when node is
+	// missing there) so either entry point converges a fresh host; mise
+	// stays per-project only and never owns the global Node.
+	if !isArch {
+		uc.step(ctx, result, "node", "Node.js (latest, official tarball)", nodeLinuxTarballInstaller)
+		uc.step(ctx, result, "pnpm", "pnpm (npm global)",
+			`set -e
+export PATH="$HOME/.local/bin:$PATH"
+npm install -g --prefix "$HOME/.local" pnpm@latest
+pnpm --version`)
 	}
 
 	// 2b. Expose mise shims on interactive shells. The shims directory only
@@ -559,19 +544,31 @@ cd "$BUILD/paru-bin" && makepkg -si --noconfirm >/dev/null 2>&1`)
 curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b "$HOME/.local/bin" >/dev/null
 "$HOME/.local/bin/golangci-lint" --version`)
 
-	// 13. Go SDK - user-local via mise (no sudo, no /usr/local writes). A
-	// machine migrated from the old tarball install converges here: the mise
-	//-managed `go` wins on PATH once the shims dir precedes /usr/local/go/bin.
+	// 13. Go SDK - official tarball latest into ~/.local/go (no sudo, no
+	// /usr/local writes, no mise global). ToolchainDirs carries the SDK bin
+	// dir so non-login shells resolve it (see executil).
 	if !isArch {
 		uc.step(ctx, result, "go", "Go programming language SDK",
 			`set -e
-mise use -g go@latest
+ARCH=$(uname -m); case "$ARCH" in x86_64|amd64) GO_ARCH=amd64;; aarch64|arm64) GO_ARCH=arm64;; *) echo "Unsupported arch: $ARCH"; exit 1;; esac
+VER=$(curl -fsSL 'https://go.dev/dl/?mode=json' | sed -n 's/.*"version": *"go\([0-9][^"]*\)".*/\1/p' | head -1)
+[ -n "$VER" ] || { echo "could not resolve the latest Go version"; exit 1; }
+curl -fsSL "https://go.dev/dl/go${VER}.linux-${GO_ARCH}.tar.gz" -o /tmp/envctl-go.tgz
+rm -rf "$HOME/.local/go"
+mkdir -p "$HOME/.local/go"
+tar -xzf /tmp/envctl-go.tgz -C "$HOME/.local/go" --strip-components=1
+rm -f /tmp/envctl-go.tgz
+export PATH="$HOME/.local/go/bin:$PATH"
 go version`)
 	}
 
-	// 14. Persist the Go bin dir in shell profiles so future login shells find
-	// `go install`-built tools. mise shims are covered by step 2b above.
+	// 14. Persist the Go bin dirs in shell profiles so future login shells
+	// find `go install`-built tools and the SDK itself. mise shims (per-project)
+	// are covered by step 2b above.
 	uc.pathStep(ctx, result, "Persist Go PATH in shell profiles", "$HOME/go/bin")
+	if !isArch {
+		uc.pathStep(ctx, result, "Persist Go SDK PATH in shell profiles", "$HOME/.local/go/bin")
+	}
 
 	// 16. fzf - a distro build can predate the built-in directory walker
 	// (0.47), and without it fzf falls back to `find`: slow and blind to

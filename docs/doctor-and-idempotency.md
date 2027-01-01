@@ -23,14 +23,15 @@ envctl doctor
 2. **Gerenciadores de Pacotes & Toolchains**:
    - Winget, APT, Pacman, Paru, mise, npm, Go, Python UV/Pip.
    - Presença dos binários do manifesto no `PATH` (ver `manifests/packages.yaml` — matrix §1) (`rg`, `fd`, `fzf`, `bat`, `delta`, `tree`, `yq`, `jq`, `rsync`, etc.).
-   - Entradas `type: mise` são auditadas pelo registro `mise ls` (`installed` **e** `active`): binário no PATH sem registro é cópia legada (o sweep arquiva após o install), e registro `installed` sem `active` é shim órfão (`mise install` sem `mise use -g` — ver matriz §3, assimetria #28). Os dois viram `WARN` com `run 'envctl run mise'`.
+   - Entradas `type: npm` são auditadas via `npm ls -g` (com o check_command do manifesto como probe rápido); ausente vira `WARN` com `run 'envctl run npm'`.
 3. **Variáveis de Ambiente & Shell**:
    - `NODE_PATH` resolvido e validado contra módulos globais.
    - `ENVCTL_TEMP` apontando para a pasta de scratch padrão (`C:\temp` no Windows, `/temp` no Linux).
    - `Envctl / PATH`: para binário **versionado** em uso, o próprio `envctl` resolvível no `PATH` (bootstrap persiste o install dir; senão `WARN`). Execução de fonte/build `dev` (`go run` a partir do checkout) vira `INFO` — nenhum binário deployado é esperado nesse modo.
    - `PATH (~/.local/bin)`: o dir de helpers provisionados (`pw`) declarado no startup file de **cada** shell gerenciado (`.profile`, `.bashrc` e fish). A detecção é line-aware: só conta declaração de `PATH` (`export PATH=...`, `set -gx PATH ...`, `fish_add_path`), em qualquer grafia portável (`$HOME`, `${HOME}`, `~`, absoluto) — menção em comentário, em outra variável (`NODE_PATH`) ou em dir irmão de mesmo prefixo não vale. O writer (`EnsurePathEntry`) usa o mesmo parser, então uma linha escrita por instalador de terceiro na forma `$HOME` não vira duplicata (o guard antigo era `strings.Contains` no arquivo inteiro e errava os dois lados).
-   - `PATH (mise shims)`: o dir de shims do mise (`%LOCALAPPDATA%\mise\shims` no Windows, `~/.local/share/mise/shims` no POSIX) no `PATH` do usuário — sem ele nenhum binário `type: mise` resolve por nome bare (`run 'envctl run shell'`). **Limite conhecido (2026-10-09):** o background service do opencode (`opencode serve --service`) congela o env no momento em que sobe — colocar os shims no PATH **não** revive MCP local com `failed: Connection closed ... não é reconhecido como comando interno` enquanto o service for anterior à mudança (sintoma igual ao de shim ausente, mas binário saudável via path absoluto). Fix: `opencode service restart` a partir de uma shell com os shims no PATH (config também não é hot-reload — o restart recarrega os dois).
-   - `py launcher default` (só Windows): avisa quando o default do launcher `py` é um build free-threaded (`3.14t` — site-packages compartilhado, imports com C-extension crasham com metadata pip verde); fix com `%LOCALAPPDATA%\py.ini` (`[defaults] python=3.14`).
+   - `PATH (mise shims)`: o dir de shims do mise (`%LOCALAPPDATA%\mise\shims` no Windows, `~/.local/share/mise/shims` no POSIX) no `PATH` do usuário — sem ele nenhuma ferramenta pinada por projeto (`.mise.toml`) resolve por nome bare (`run 'envctl run shell'`).
+   - `PATH (npm globals)` (só Windows): o prefixo default do npm do Node de sistema (`%APPDATA%\npm`) no `PATH` do usuário — é onde os globals `type: npm` moram; sem ele os binários existem mas não resolvem por nome bare (`run 'envctl run shell'`). **Limite conhecido (2026-10-09):** o background service do opencode (`opencode serve --service`) congela o env no momento em que sobe — colocar os shims no PATH **não** revive MCP local com `failed: Connection closed ... não é reconhecido como comando interno` enquanto o service for anterior à mudança (sintoma igual ao de shim ausente, mas binário saudável via path absoluto). Fix: `opencode service restart` a partir de uma shell com os shims no PATH (config também não é hot-reload — o restart recarrega os dois).
+   - `py launcher default` (só Windows): avisa quando o default do launcher `py` é um build free-threaded (`3.15t`/`3.14t` — site-packages compartilhado, imports com C-extension crasham com metadata pip verde); fix com `%LOCALAPPDATA%\py.ini` (`[defaults] python=3.15`).
    - `Envctl / Binary freshness`: quando um binário **versionado** é executado a partir de um
      checkout do repo, compara a versão embutida com `git describe --tags --always` — binário
      mais antigo que o checkout vira `WARN` pedindo rebuild, porque os templates são `//go:embed`.
@@ -114,7 +115,7 @@ envctl doctor --fix
 ## 🔄 Idempotência Estrita & Backup Atômico
 
 O `doctor` só **relata**: não muta a máquina sem `--fix`. O `envctl update` é o oposto — ele
-muda, e é por isso que tem escopo próprio: só mecanismos user-local (`mise` runtimes + ferramentas, `uv tool`), nunca gerenciador de SO, porque *partial upgrade* no Arch quebra o sistema.
+muda, e é por isso que tem escopo próprio: só mecanismos user-local (`npm` globals, `uv tool`; `winget` só por ID declarado e só com `--only winget`), nunca `apt`/`pacman`, porque *partial upgrade* no Arch quebra o sistema.
 Para saber o que está atrás sem mudar nada: `envctl update --list` (nem toca a rede) ou
 `envctl update --dry-run`.
 

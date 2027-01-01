@@ -30,7 +30,7 @@ curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | 
 ## 🎯 O que o `envctl` Configura Automaticamente?
 
 - **Shell & Utilitários de Alta Performance**: PowerShell 7 (primário) + WSL Ubuntu (secundário) com `ripgrep`, `fd`, `fzf`, `bat`, `delta`, `tree`, `yq`, `jq`, `rsync`.
-- **Toolchains Completas**: Node.js LTS (via mise), Python 3.14 (`uv` + `ruff`), Go (`golangci-lint` incluso), Docker CLI, Cursor IDE (Windows/Arch).
+- **Toolchains Completas**: Node.js latest (via winget no Windows — globals npm em `%APPDATA%\npm`; mise só por projeto), Python latest (`uv` + `ruff`), Go (`golangci-lint` incluso), Docker CLI, Cursor IDE (Windows/Arch).
 - **Ecossistema OpenCode com 10 Skills**: `opencode.json`, plugins e **10 skills curadas** — só entra no catálogo o que o modelo não faria sozinho; o conhecimento por stack/tool fica em `code-playbooks/references/`.
 - **Automação Web em Dois Trilhos**: MCP `chrome-devtools` para o interativo (2FA manual, inspeção ao vivo, opt-in por sessão) + `pw` (wrapper versionado de `playwright-cli`, via npm) para automação determinística e token-efficient no shell, sem travar o agente — cada um com seu próprio build de browser, sem conflito com o navegador do usuário.
 - **Temp Hygiene & Cleanup Subsystem**: Gerenciamento de diretórios temporários (`C:\temp`, `/temp`), rotação de logs e limpeza de cache/DB/tool-output do OpenCode via `envctl run cleanup`.
@@ -71,11 +71,11 @@ envctl doctor
 # Auto-remediação automática de qualquer divergência
 envctl doctor --fix
 
-# Atualiza o toolchain global (mise, uv tool)
+# Atualiza o toolchain global (npm, uv tool; winget só com --only winget)
 envctl update            # aplica direto; --dry-run faz o preview, --list só inventaria
 
 # Provisionamento granular por subsistema
-envctl run providers    # Fase 0: mise, Node e o CLI OpenCode pronto e atual
+envctl run providers    # Fase 0: Node latest (winget), mise por projeto e o CLI OpenCode pronto e atual
 envctl run winget       # Pacotes Winget (Windows)
 envctl run apt          # Pacotes APT (Debian/Ubuntu)
 envctl run pacman       # Pacotes pacman (Arch/CachyOS)
@@ -84,7 +84,7 @@ envctl run gaming       # Stack gaming standalone (Arch/CachyOS)
 envctl run performance  # Perfil de performance standalone (Ubuntu 24.04+ ou CachyOS)
 envctl run tweaks       # Só tweaks de registro, Developer Mode e fontes (Windows)
 envctl run debloat      # Só debloat standalone (Windows)
-envctl run mise          # Runtimes gerenciados pelo mise (Node.js)
+envctl run npm           # Pacotes npm globais (latest; %APPDATA%\npm no Windows)
 envctl run shell        # Variáveis de ambiente, perfis e configs
 envctl run skills       # Extração e sincronização das skills
 envctl run cleanup      # Limpeza de cache/DB/tool-output do OpenCode

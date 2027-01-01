@@ -43,8 +43,8 @@ ver o arquivo; nenhum exemplo é recopilado aqui).
 | :--- | :--- | :--- |
 | `winget` | Windows Package Manager | `winget install --exact --id <name> --silent` |
 | `apt` | Advanced Package Tool (Debian/Ubuntu) | `apt-get install -y --no-install-recommends <name>` |
-| `mise` | mise dev-tool manager (runtimes + ferramentas via backends, ex.: `npm:<pkg>`) | `mise install --yes <name>` + `mise use -g <name>` (o pin ativa; sem ele o registro fica órfão) |
-| `pip` | Python PIP / UV | `pip install <name>` |
+| `npm` | npm do Node de sistema (globals `latest`, todos os OS; no Windows o prefixo default `%APPDATA%\npm`, no Linux `--prefix ~/.local`) | `npm install -g <name>` |
+| `pip` | Python via uv | `uv tool install --upgrade <name>` (ferramentas) · `uv pip install --system --upgrade <name>` (bibliotecas) |
 
 ---
 

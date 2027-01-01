@@ -38,9 +38,9 @@ var runTargets = []runTarget{
 	{"gaming", "Provision opt-in gaming stack (Steam, emulators, MangoHud) on Arch/CachyOS", func() { runGamingProvisioning() }},
 	{"extras", "Provision opt-in optional apps (owner preferences; never part of a default run)", func() { runExtrasProvisioning() }},
 	{"debloat", "Apply opt-in Windows 11 debloat (telemetry/privacy registry, gaming visuals, Appx removal, services, startup entries)", func() { runDebloatProvisioning() }},
-	{"providers", "Phase 0 preflight: ensure the OpenCode CLI is present and current (mise skipped on Arch)", func() { runProvidersProvisioning() }},
+	{"providers", "Phase 0 preflight: system Node first, then the OpenCode CLI present and current", func() { runProvidersProvisioning() }},
 	{"bootstrap", "Provision the Linux toolchain (Node, OpenCode CLI, gh, delta, yq, uv, ruff, fd)", func() { runBootstrapProvisioning() }},
-	{"mise", "Provision mise-managed runtimes (Node.js)", func() { runPackagesProvisioning(entity.PackageTypeMise) }},
+	{"npm", "Provision npm global packages (latest)", func() { runPackagesProvisioning(entity.PackageTypeNpm) }},
 	{"pip", "Provision global Python packages (pyyaml, requests, etc.)", func() { runPackagesProvisioning(entity.PackageTypePip) }},
 	{"shell", "Provision environment variables, restricted directories, and shell configs (.bashrc, etc.)", func() { runShellProvisioning() }},
 	{"skills", "Provision and deploy agent skills (OpenCode)", func() { runSkillsProvisioning() }},
@@ -101,7 +101,7 @@ func newRunCmd() *cobra.Command {
 
 	cmd.AddCommand(&cobra.Command{
 		Use:   "windows",
-		Short: "Full Windows 11 workstation profile (tweaks + debloat + packages + shell + skills)",
+		Short: "Full Windows 11 workstation profile (tweaks + packages + shell + skills; debloat opt-in via --with-debloat)",
 		Run: func(cmd *cobra.Command, args []string) {
 			runWindowsProfile()
 		},
@@ -166,7 +166,7 @@ func newRunCmd() *cobra.Command {
 	desktopCmd.Flags().Bool("with-servicos", false, "Include headless server services category (notebook-only)")
 	desktopCmd.Flags().Bool("with-tuning-arriscado", false, "Include risky tuning (mitigations=off, ppfeaturemask, OC) with confirmation")
 	desktopCmd.Flags().Bool("with-agentes-completos", false, "Deploy full agent config (5 subagents + MCP) instead of minimal browse-only")
-	desktopCmd.Flags().Bool("dry-run", false, "Show the plan without applying anything")
+	// --dry-run is the persistent run flag below (inherited here).
 	cmd.AddCommand(desktopCmd)
 
 	servicesCmd := &cobra.Command{
@@ -206,7 +206,7 @@ func newRunCmd() *cobra.Command {
 		},
 	}
 	servicesCmd.Flags().String("profile", "", "Notebook profile: notebook-baixa|notebook-alta (default: notebook-baixa; other profiles refuse with INFO)")
-	servicesCmd.Flags().Bool("dry-run", false, "Show the plan without applying anything")
+	// --dry-run is the persistent run flag below (inherited here).
 	cmd.AddCommand(servicesCmd)
 	for _, target := range runTargets {
 		cmd.AddCommand(&cobra.Command{
@@ -239,7 +239,7 @@ func newRunCmd() *cobra.Command {
 			return runPerformanceProvisioning(cmd.Context(), opts)
 		},
 	}
-	performanceCmd.Flags().Bool("dry-run", false, "Show the exact OS profile and changes without applying them")
+	// --dry-run is the persistent run flag below (inherited here).
 	performanceCmd.Flags().Bool("no-daemon-reexec", false, "Write the limits drop-ins without re-executing PID 1 (the new defaults then apply on the next reboot)")
 	performanceCmd.Flags().String("timezone", "", "Enforce an IANA timezone instead of only verifying the host's (for example America/Sao_Paulo)")
 	performanceCmd.Flags().Bool("allow-debloat", false, "Also remove the packages listed in manifests/debloat_linux.yaml (opt-in: this destroys installed packages)")
@@ -257,6 +257,17 @@ func newRunCmd() *cobra.Command {
 	// skips customized files with a diagnostic instead of touching them.
 	cmd.PersistentFlags().BoolVar(&forceOverwrite, "force", false,
 		"Overwrite operator-customized config files (backup kept)")
+	// --with-debloat opts the Windows profile into the debloat layer.
+	// Default off: the standalone `run debloat` applies it explicitly, and
+	// the profile must not remove/telemetry-tweak a fresh machine by
+	// surprise (doctor never warns on debloat drift for the same reason).
+	cmd.PersistentFlags().BoolVar(&withDebloat, "with-debloat", false,
+		"Also apply the Windows debloat layer in the windows profile (telemetry/privacy/Appx/services/startup)")
+	// --dry-run previews the plan: package steps only probe (already
+	// installed vs would install) and every write step is skipped with a
+	// notice. Steps without a dry mode say so instead of running.
+	cmd.PersistentFlags().BoolVar(&dryRun, "dry-run", false,
+		"Preview what would run without changing anything (package steps probe only; write steps are skipped)")
 	return cmd
 }
 
@@ -265,6 +276,22 @@ var withExtras bool
 
 // forceOverwrite gates destructive config replacement on `run`.
 var forceOverwrite bool
+
+// withDebloat gates the debloat layer inside the windows profile.
+var withDebloat bool
+
+// dryRun previews a run without applying writes (see the flag definition).
+var dryRun bool
+
+// dryRunSkip reports whether a standalone step must not execute under
+// --dry-run (it has no preview mode), printing the notice once.
+func dryRunSkip(step string) bool {
+	if !dryRun {
+		return false
+	}
+	pterm.Warning.Printf("  • --dry-run: the %s step has no preview mode; nothing was changed\n", step)
+	return true
+}
 
 func runAllProvisioning() error {
 	PrintBanner()
@@ -304,22 +331,41 @@ func finishProfile(title string) {
 	pterm.DefaultBox.WithTitle(pterm.LightGreen("🎉 Provisioning Completed Successfully")).Println(
 		title + "\nRun 'envctl doctor' at any time to verify system health.",
 	)
+	pterm.Info.Println("Open a new terminal so the updated PATH and environment variables take effect.")
+	pterm.Info.Println("If OpenCode was already running, restart it — its service freezes the environment at startup.")
 
 	PrintSecretGuidance()
 }
 
+// finishDryRun closes a --dry-run profile: the plan was shown, nothing applied.
+func finishDryRun() {
+	pterm.Println()
+	pterm.DefaultBox.WithTitle(pterm.LightGreen("Dry run complete")).Println(
+		"Nothing was changed. Re-run without --dry-run to apply the plan above.",
+	)
+}
+
 // profileStep is one numbered section of an umbrella profile. The runner
 // numbers them, so adding a step can never leave a stale "4/7" behind.
+// dryRunOK marks steps that only probe under --dry-run (packages); every
+// write step is listed and skipped instead.
 type profileStep struct {
-	title string
-	run   func() error
+	title    string
+	run      func() error
+	dryRunOK bool
 }
 
 // runProfileSteps prints each section header in order and runs it, stopping
 // at the first error. Titles carry no numbers; the runner derives "n/total".
+// Under --dry-run only dryRunOK steps execute (they probe); the rest print
+// their would-run notice.
 func runProfileSteps(steps []profileStep) error {
 	for i, step := range steps {
 		PrintSection(fmt.Sprintf("%d/%d %s", i+1, len(steps), step.title))
+		if dryRun && !step.dryRunOK {
+			pterm.Info.Printf("  • [dry-run] would run this step; skipped\n")
+			continue
+		}
 		if err := step.run(); err != nil {
 			return err
 		}
@@ -340,34 +386,42 @@ func runWindowsProfile() {
 		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning Windows 11 Registry Tweaks, Features & Fonts", func() error {
 			runWindowsProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning Windows 11 Debloat (telemetry/privacy/gaming/Appx/services/startup)", func() error {
+			if !withDebloat {
+				pterm.Info.Println("  • Skipped: debloat is opt-in in this profile — pass --with-debloat to apply it")
+				return nil
+			}
 			runDebloatProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning System Packages & Toolchains", func() error {
 			runPackagesProvisioning("")
 			return nil
-		}},
+		}, true},
 		{"Provisioning Shell, Environment Variables & Config Files", func() error {
 			runShellProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
-		}},
+		}, false},
 	}
 	if err := runProfileSteps(steps); err != nil {
 		pterm.Error.Printf("%v\n", err)
 		os.Exit(1)
 	}
+	if dryRun {
+		finishDryRun()
+		return
+	}
 
-	finishProfile("All Windows workstation components, debloat, toolchains, skills, and shell configurations have been applied.")
+	finishProfile("All Windows workstation components, toolchains, skills, and shell configurations have been applied.")
 }
 
 func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
@@ -380,15 +434,15 @@ func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
 		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning Linux Toolchain (mise, Node, OpenCode CLI & CLI tools)", func() error {
 			runBootstrapProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning System Packages & Toolchains", func() error {
 			runPackagesProvisioning("")
 			return nil
-		}},
+		}, true},
 		// The profile is a hard requirement on this path, not an optional extra:
 		// the owner declared Ubuntu Server 24+ as the only server target, so a host
 		// outside the manifest's declared minimum must fail loudly instead of
@@ -398,18 +452,22 @@ func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
 				return fmt.Errorf("the ubuntu-server performance profile is required by `run vps`: %w", err)
 			}
 			return nil
-		}},
+		}, false},
 		{"Provisioning Shell, Environment Variables & Config Files", func() error {
 			runShellProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
-		}},
+		}, false},
 	}
 	if err := runProfileSteps(steps); err != nil {
 		return err
+	}
+	if dryRun {
+		finishDryRun()
+		return nil
 	}
 
 	finishProfile("All server components, performance tuning, toolchains, skills, and shell configurations have been applied.")
@@ -426,37 +484,41 @@ func runCachyOSProfile() {
 		{"Phase 0: Ensuring providers (OpenCode CLI)", func() error {
 			runProvidersProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning Linux Toolchain (mise, Node, OpenCode CLI & CLI tools)", func() error {
 			runBootstrapProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning System Packages & Toolchains", func() error {
 			runPackagesProvisioning("")
 			return nil
-		}},
+		}, true},
 		{"Provisioning Gaming Stack (Steam, Proton, emulators, MangoHud)", func() error {
 			runGamingProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Applying CachyOS Performance Profile (zram)", func() error {
 			if err := runPerformanceProvisioning(context.Background(), usecase.PerformanceOptions{Umbrella: true}); err != nil {
 				pterm.Warning.Printf("Performance profile skipped: %v\n", err)
 			}
 			return nil
-		}},
+		}, false},
 		{"Provisioning Shell, Environment Variables & Config Files", func() error {
 			runShellProvisioning()
 			return nil
-		}},
+		}, false},
 		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil
-		}},
+		}, false},
 	}
 	if err := runProfileSteps(steps); err != nil {
 		pterm.Error.Printf("%v\n", err)
 		os.Exit(1)
+	}
+	if dryRun {
+		finishDryRun()
+		return
 	}
 
 	finishProfile("All CachyOS desktop components, gaming, performance tuning, toolchains, skills, and shell configurations have been applied.")
@@ -717,6 +779,9 @@ func runDesktopApps(profile entity.DesktopProfile, cats entity.DesktopCategories
 }
 
 func runProvidersProvisioning() {
+	if dryRunSkip("providers") {
+		return
+	}
 	spinner, _ := pterm.DefaultSpinner.Start("Ensuring providers (OpenCode CLI)...")
 	ctx := context.Background()
 
@@ -747,6 +812,9 @@ func runProvidersProvisioning() {
 }
 
 func runBootstrapProvisioning() {
+	if dryRunSkip("bootstrap") {
+		return
+	}
 	spinner, _ := pterm.DefaultSpinner.Start("Bootstrapping Linux toolchain (mise, Node, OpenCode CLI, tools)...")
 	ctx := context.Background()
 
@@ -768,6 +836,18 @@ func runBootstrapProvisioning() {
 }
 
 func runPackagesProvisioning(filterType entity.PackageType) {
+	if dryRun {
+		pkgs, err := appCtx.ManifestRepo.LoadPackages()
+		if err != nil {
+			pterm.Error.Printf("  • failed to load packages manifest: %v\n", err)
+			return
+		}
+		runPackageList("Inspecting packages (dry-run)...", "Failed package dry-run: %v", "Dry-run inspected %d applicable packages",
+			func(ctx context.Context, onProgress usecase.PackageProgressHandler) ([]entity.Package, error) {
+				return appCtx.ProvisionPkgsUC.ExecuteList(ctx, pkgs, filterType, true, onProgress)
+			})
+		return
+	}
 	runPackageList("Inspecting and installing packages...", "Failed package provisioning: %v", "Processed %d packages",
 		func(ctx context.Context, onProgress usecase.PackageProgressHandler) ([]entity.Package, error) {
 			return appCtx.ProvisionPkgsUC.Execute(ctx, filterType, onProgress)
@@ -775,6 +855,9 @@ func runPackagesProvisioning(filterType entity.PackageType) {
 }
 
 func runGamingProvisioning() {
+	if dryRunSkip("gaming") {
+		return
+	}
 	ctx := context.Background()
 	runPackageList("Inspecting and installing gaming packages...", "Failed gaming provisioning: %v", "Processed %d gaming packages",
 		func(listCtx context.Context, onProgress usecase.PackageProgressHandler) ([]entity.Package, error) {
@@ -805,6 +888,18 @@ func runGamingProvisioning() {
 }
 
 func runExtrasProvisioning() {
+	if dryRun {
+		pkgs, err := appCtx.ManifestRepo.LoadExtrasPackages()
+		if err != nil {
+			pterm.Error.Printf("  • failed to load extras manifest: %v\n", err)
+			return
+		}
+		runPackageList("Inspecting optional apps (dry-run)...", "Failed extras dry-run: %v", "Dry-run inspected %d applicable apps",
+			func(ctx context.Context, onProgress usecase.PackageProgressHandler) ([]entity.Package, error) {
+				return appCtx.ProvisionPkgsUC.ExecuteList(ctx, pkgs, "", true, onProgress)
+			})
+		return
+	}
 	runPackageList("Inspecting and installing optional apps (extras)...", "Failed extras provisioning: %v", "Processed %d optional apps",
 		func(ctx context.Context, onProgress usecase.PackageProgressHandler) ([]entity.Package, error) {
 			return appCtx.ProvisionPkgsUC.ExecuteExtras(ctx, onProgress)
@@ -832,10 +927,16 @@ func runPackageList(spinnerMsg, failMsg, doneMsg string, exec func(ctx context.C
 		return
 	}
 
+	if len(pkgs) == 0 {
+		pterm.Info.Println("  • nothing in this filter applies to this platform (check the manifest os scopes — e.g. only mise-managed runtimes would have run here before, and mise is per-project now)")
+	}
 	spinner.Success(fmt.Sprintf(doneMsg, len(pkgs)))
 }
 
 func runShellProvisioning(categories ...string) {
+	if dryRunSkip("shell") {
+		return
+	}
 	spinner, _ := pterm.DefaultSpinner.Start("Configuring shell, environment and configs...")
 	ctx := context.Background()
 
@@ -898,6 +999,9 @@ func runSkillsForTarget(label, targetBaseDir string) (deployed int, quarantined 
 }
 
 func runSkillsProvisioning() {
+	if dryRunSkip("skills") {
+		return
+	}
 	pterm.Info.Println("Deploying agent skills to OpenCode...")
 
 	deployedOC, prunedOC, expiredOC := runSkillsForTarget("OpenCode", "")
@@ -922,6 +1026,9 @@ func runAgentProvisioning(category, label, skillsTarget string) {
 }
 
 func runCleanup() {
+	if dryRunSkip("cleanup") {
+		return
+	}
 	spinner, _ := pterm.DefaultSpinner.Start("Cleaning agent storage accumulation (OpenCode)...")
 	ctx := context.Background()
 
@@ -962,6 +1069,9 @@ func runCleanup() {
 }
 
 func runWindowsProvisioning() {
+	if dryRunSkip("tweaks") {
+		return
+	}
 	runTweakStack(
 		"Applying Windows 11 system tweaks, registry settings & fonts...",
 		"Failed Windows tweaks provisioning: %v",
@@ -971,6 +1081,9 @@ func runWindowsProvisioning() {
 }
 
 func runDebloatProvisioning() {
+	if dryRunSkip("debloat") {
+		return
+	}
 	runTweakStack(
 		"Applying opt-in Windows 11 debloat (run as Administrator for Appx/HKLM/services/startup)...",
 		"Failed debloat provisioning: %v",

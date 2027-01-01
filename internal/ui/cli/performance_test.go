@@ -124,7 +124,13 @@ func TestPerformanceFlagsAreRegistered(t *testing.T) {
 	for _, name := range []string{
 		"dry-run", "no-daemon-reexec", "timezone", "allow-debloat", "debloat-only", "force-reboot-pending",
 	} {
+		// --dry-run is persistent on the parent `run` command (every profile
+		// and package step previews through it), so it may resolve as an
+		// inherited flag rather than a local one.
 		flag := performanceCmd.Flags().Lookup(name)
+		if flag == nil {
+			flag = performanceCmd.InheritedFlags().Lookup(name)
+		}
 		if flag == nil {
 			t.Fatalf("flag --%s is not registered", name)
 		}

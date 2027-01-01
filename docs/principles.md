@@ -36,7 +36,7 @@ Este documento estabelece as diretrizes fundamentais que guiam o desenvolvimento
    - Git: Otimizações globais (`core.fscache`, `core.preloadindex`, `core.longpaths`, `core.autocrlf input`, `delta`).
    - Terminal: Implantação de `.bashrc`, `.bash_profile` e `settings.json` do terminal com backup atômico.
 4. **Toolchains:**
-   - mise: runtimes (Node.js etc.) e ferramentas via backend npm (`npm:<pkg>`).
+   - Node/npm: Node do SO (winget/tarball oficial/pacman) + globals npm `latest`; mise só para pinagem por projeto (`.mise.toml`), nunca global.
    - Python: `uv` (ferramentas), `ruff`, `pyright` (type checker).
 5. **Ecossistema OpenCode com 10 skills:**
    - Implantação de `opencode.json`, `package.json` e `AGENTS.md`.
