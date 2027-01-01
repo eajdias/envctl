@@ -41,7 +41,7 @@ Rodar `envctl <comando> --ui` no terminal e abrir uma **janela UI interativa loc
 |---|---|---|
 | 01 | done | `go test ./internal/domain/entity ./internal/domain/repository -run 'TestDiagnosticStructured\|TestDiagnosticBuilders\|TestSuppressDependents\|TestNoopReporter\|TestEventTypeWireNames' -v` PASS (RED observado antes) + `go vet ./internal/domain/... && go build ./... && gofmt -l` limpos |
 | 02 | done | `go test ./internal/infra/uiweb -v` PASS (RED observado antes: `undefined: Security/NewSecurity/Policy/listenLoopbackAddr`); `go vet ./internal/infra/uiweb && go build ./... && gofmt -l` limpos; `-race` indisponível local (CGO_ENABLED=0), coberto no CI |
-| 03 | pending | — |
+| 03 | done | `go test ./internal/infra/uiweb -v` PASS (RED observado antes: `undefined: Server/NewServer/detectHeadless/openCommand/forwardHintFor`); `go vet ./... && go build ./...`; `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/envctl` OK; `gofmt -l` limpo |
 | 04 | pending | — |
 | 05 | pending | — |
 | 06 | pending | — |

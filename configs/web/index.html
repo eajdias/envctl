@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>envctl · console</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<header>
+  <div class="wordmark">env<span>ctl</span></div>
+  <nav>
+    <button id="tab-doctor" class="active" type="button">doctor --ui</button>
+    <button id="tab-parts" type="button">aplicar por parte</button>
+    <button id="tab-run" type="button">run --ui</button>
+  </nav>
+  <div class="head-right">
+    <span class="mode-chip" id="mode-chip">modo inspeção · read-only</span>
+    <button class="link" id="btn-theme" type="button">tema claro</button>
+  </div>
+</header>
+
+<div class="flow">
+  <div class="flow-inner">
+    <span class="step done"><span class="num">✓</span> Terminal</span>
+    <span class="sep"></span>
+    <span class="step current" id="flow-2"><span class="num">2</span> Diagnóstico</span>
+    <span class="sep"></span>
+    <span class="step" id="flow-3"><span class="num">3</span> Correção</span>
+  </div>
+</div>
+
+<main id="view-doctor">
+  <div class="eyebrow" id="eyebrow">Conectando ao envctl…</div>
+  <h1 id="title" aria-live="polite">Verificando seu ambiente…</h1>
+  <p class="lead" id="lead">Comparando a máquina contra os manifestos do envctl. Só mostramos o que precisa de você.</p>
+  <p class="meta" id="progress-meta"></p>
+  <div class="bar"><i id="progress"></i></div>
+
+  <div class="recommend hidden" id="recommend">
+    <div class="txt">
+      <div class="kicker" id="recommend-kicker">Próximo passo recomendado</div>
+      <p id="recommend-text"></p>
+    </div>
+    <button class="btn primary" id="btn-fix-priority" type="button">Corrigir erros</button>
+  </div>
+
+  <section class="hidden" id="errors-section">
+    <div class="sec-head"><h2 class="err"><span class="dot"></span> Erros</h2><span class="count" id="errors-count"></span></div>
+    <div id="errors"></div>
+  </section>
+
+  <section class="hidden" id="warns-section">
+    <div class="sec-head"><h2 class="warn"><span class="dot warn"></span> Avisos</h2><span class="count" id="warns-count"></span></div>
+    <div id="warns"></div>
+  </section>
+
+  <section class="hidden" id="manual-section">
+    <div class="sec-head"><h2>Revisão manual</h2><span class="count" id="manual-count"></span></div>
+    <div id="manual"></div>
+  </section>
+
+  <section>
+    <div class="disclosure"><span>Log do terminal</span><button id="btn-log" type="button">Abrir log</button></div>
+    <div class="logbox" id="log"></div>
+  </section>
+</main>
+
+<main id="view-parts" class="hidden">
+  <div class="eyebrow">Guia de provisionamento</div>
+  <h1>Aplicar por parte</h1>
+  <p class="lead">Escolha exatamente quais capacidades do envctl rodar. Cada etapa é idempotente e independente.</p>
+  <div id="parts-list"></div>
+</main>
+
+<main id="view-run" class="hidden">
+  <div class="eyebrow">Provisionamento</div>
+  <h1 id="run-title">Acompanhando o run…</h1>
+  <p class="lead" id="run-lead">Eventos chegando do processo no terminal.</p>
+  <div class="logbox open" id="run-log"></div>
+</main>
+
+<footer>
+  <span>bind 127.0.0.1 · token one-time · check-mode antes de escrever</span>
+  <span class="spacer"></span>
+  <span>Ctrl-C no terminal encerra a janela</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

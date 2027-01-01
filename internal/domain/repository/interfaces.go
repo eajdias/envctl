@@ -43,16 +43,16 @@ const (
 
 // ProgressEvent is a UI-agnostic progress signal emitted while a usecase runs.
 type ProgressEvent struct {
-	Type       EventType
-	Command    string
-	Step       string
-	Current    int
-	Total      int
-	Outcome    string // ok | changed | skipped | failed (EventOutcome)
-	Diagnostic *entity.Diagnostic
-	BackupPath string
-	Message    string
-	At         time.Time
+	Type       EventType          `json:"type"`
+	Command    string             `json:"command,omitempty"`
+	Step       string             `json:"step,omitempty"`
+	Current    int                `json:"current,omitempty"`
+	Total      int                `json:"total,omitempty"`
+	Outcome    string             `json:"outcome,omitempty"` // ok | changed | skipped | failed (EventOutcome)
+	Diagnostic *entity.Diagnostic `json:"diagnostic,omitempty"`
+	BackupPath string             `json:"backup_path,omitempty"`
+	Message    string             `json:"message,omitempty"`
+	At         time.Time          `json:"at"`
 }
 
 // ProgressReporter receives progress events; UIs implement it as a sink.

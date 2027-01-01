@@ -12,20 +12,23 @@ Transporte de eventos, front-end embutido e abertura de janela com fallback para
 ```go
 package uiweb
 
-type Server struct { /* listener, Policy, reporters, ctx */ }
-func NewServer(p Policy) (*Server, error)                      // usa ListenLoopback()
-func (s *Server) SigninURL() string                            // http://127.0.0.1:<port>/login?code=<one-time>
-func (s *Server) Subscribe() <-chan repository.ProgressEvent   // fan-out thread-safe, buffer + drop-oldest ou blocking com ctx
-func (s *Server) Publish(repository.ProgressEvent)
-func (s *Server) Handler() http.Handler                        // Security.Middleware + rotas abaixo
-func (s *Server) Serve(ctx context.Context) error              // desliga no cancel
-// Rotas: GET /login, GET / (index.html), GET /app.css, GET /app.js,
-//        GET /events (text/event-stream, JSON de ProgressEvent + heartbeat),
-//        GET /api/state (snapshot atual para reconexão)
+type Server struct { /* listener, Policy, reporters, assets, history, ctx */ }
+func NewServer(p Policy, assets fs.FS) (*Server, error)        // usa ListenLoopback(); gera code one-time
+func (s *Server) Port() int                                   // porta efêmera em uso
+func (s *Server) SigninURL() string                           // http://127.0.0.1:<port>/login?code=<one-time>
+func (s *Server) Close() error                                // libera o listener
+func (s *Server) Subscribe() <-chan repository.ProgressEvent  // fan-out thread-safe, buffer 64 + drop-oldest
+func (s *Server) Publish(repository.ProgressEvent)            // histórico limitado a 200 + fan-out
+func (s *Server) Handler() http.Handler                       // Security.Middleware + rotas abaixo
+func (s *Server) Serve(ctx context.Context) error             // desliga no cancel
+// Rotas: GET /login (Security), GET /{$} (index.html), GET /app.css, GET /app.js,
+//        GET /events (text/event-stream, JSON de ProgressEvent + heartbeat 15s),
+//        GET /api/state ({"events": [...]} snapshot para reconexão)
 func OpenBrowser(url string) error
-func Headless() bool                                           // $DISPLAY / $WAYLAND_DISPLAY / WT_SESSION / TERM_PROGRAM
-func ForwardHint(url string) string                            // "ssh -L <port>:127.0.0.1:<port> <host>" + url + nota one-time
+func Headless() bool                                          // runtime.GOOS + TTY + DISPLAY/WAYLAND_DISPLAY/SSH/CI/SESSIONNAME
+func ForwardHint(url string) string                           // "ssh -L <port>:127.0.0.1:<port> <host>" + url + nota one-time
 ```
+`assets` é `fs.Sub(appCtx.EmbeddedFS, "configs/web")` (Task 05); `configs/web` respeita a CSP `script-src 'self'; style-src 'self'` — sem `<script>`/`<style>` inline nem `style="..."` no HTML/JS. `ProgressEvent` e `Diagnostic` ganharam tags JSON (`type`, `backup_path`, `primary_action`, …).
 `configs/web/` é servido por `fs.Sub(appCtx.EmbeddedFS, "configs/web")` — **nunca** deployado no home do usuário (`manifests/shell.yaml` não o declara).
 
 ## Passos
