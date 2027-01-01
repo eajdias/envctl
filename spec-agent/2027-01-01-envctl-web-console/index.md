@@ -44,7 +44,7 @@ Rodar `envctl <comando> --ui` no terminal e abrir uma **janela UI interativa loc
 | 03 | done | `go test ./internal/infra/uiweb -v` PASS (RED observado antes: `undefined: Server/NewServer/detectHeadless/openCommand/forwardHintFor`); `go vet ./... && go build ./...`; `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/envctl` OK; `gofmt -l` limpo |
 | 04 | done | `go test ./internal/usecase -run TestUIConsole -v` e `go test ./internal/infra/uiweb -run TestConsoleHandlers -v` PASS (RED observado antes: `undefined: UIConsoleUseCase/NewUIConsoleUseCase/ErrApplyCancelled/RegisterConsoleHandlers`); `go test ./...` verde; `go vet ./... && go build ./... && gofmt -l` limpos |
 | 05 | done | `go test ./internal/ui/cli -run 'TestUIRequested\|TestRegisterUIFlags\|TestStartConsole\|TestRunDoctorWithUI\|TestRunMaybeUI' -v` PASS + `go test ./internal/usecase -run 'TestNormalize\|TestUIConsoleAuditNormalizes' -v` PASS; `go test ./...`, `go vet ./...`, `go build ./...`, cross-compile `GOOS=windows CGO_ENABLED=0` e `gofmt -l` limpos |
-| 06 | pending | — |
+| 06 | done | `bootstrap.ps1 -PrintArgs` default=`run all`, `-UI`=`run all --ui`, `-UINoOpen`=`run all --ui --ui-no-open`, `-NoUI`=`run all`, `-Command doctor -UI`=`doctor --ui`; `bootstrap.sh` `ENVCTL_BOOTSTRAP_PRINT_ARGS=1` idem + `bash -n bootstrap.sh` OK; parse PowerShell `0` erros; `Invoke-ScriptAnalyzer`/`shellcheck`/`shfmt` **NOT RUN** (não instalados localmente) |
 | 07 | pending | — |
 
 ## Verificação global

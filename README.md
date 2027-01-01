@@ -24,6 +24,14 @@ irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.sh | bash
 ```
 
+> **UI local (`--ui`) já vem no binário.** Em desktop com ambiente gráfico, o
+> bootstrap abre a janela automaticamente ao final; use `-NoUI` (Windows) ou
+> `--no-ui` (Linux) para manter só o terminal, ou `-UINoOpen`/`--ui-no-open` para
+> imprimir o link de uso único. Em servidor/SSH o bootstrap permanece headless.
+> Depois, no terminal: `envctl doctor --ui` (ou `envctl run <parte> --ui`).
+> Clone direto com Go também funciona sem instalar nada extra:
+> `git clone --depth 1 https://github.com/eajdias/envctl.git && cd envctl && go run ./cmd/envctl doctor --ui`.
+
 
 ---
 
@@ -67,6 +75,8 @@ envctl opencode         # OpenCode: opencode.json, plugins, memory seeds, SKILL-
 
 # Auditoria e diagnóstico de saúde de todo o ecossistema
 envctl doctor
+envctl doctor --ui       # mesma auditoria + janela local (check-mode antes de escrever; Ctrl-C encerra)
+envctl doctor --ui --ui-no-open  # só imprime o link one-time / ssh -L (SSH, servidor)
 
 # Auto-remediação automática de qualquer divergência
 envctl doctor --fix
