@@ -254,6 +254,16 @@ func TestRealWebAssetsArePresentAndCSPCompatible(t *testing.T) {
 	if !strings.Contains(html, `id="bar"`) {
 		t.Fatal("index.html missing #bar progress container")
 	}
+	for _, want := range []string{`id="tab-optimizations"`, `id="view-optimizations"`, `id="optimizations-list"`, `id="opt-log"`} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("index.html missing optimizations tab element %q", want)
+		}
+	}
+	for _, want := range []string{"optimizations", "data-run-opt", "source_command", "credit_url"} {
+		if !strings.Contains(string(js), want) {
+			t.Fatalf("app.js missing optimizations hook %q", want)
+		}
+	}
 }
 
 func TestServeShutdownReleasesListener(t *testing.T) {

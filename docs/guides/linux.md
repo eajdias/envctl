@@ -99,3 +99,11 @@ ssh minha-vps 'nohup opencode run "Executar testes de carga no endpoint /api/v1/
 
 ### 3. Automação de Browser Headless no Linux:
 O `envctl` instala o runtime `bun` (`bunx`) e o `playwright-cli` (via npm global, wrapper `pw`, com browsers próprios em `~/.cache/ms-playwright`) para automação determinística no shell (headless, sem display). O MCP `chrome-devtools` não é mais provisionado (descontinuado em 2027-01-01); navegação pontual usa as ferramentas nativas do OpenCode.
+
+### Debloat & otimizações (UI detecta o OS)
+- Aba **debloat & otimizações** em `envctl doctor --ui`: em Ubuntu Server
+  ≥ 24.04 mostra o perfil de performance (`envctl run performance`) e a remoção
+  opt-in de pacotes (`envctl run performance --debloat-only`, `debloat_linux.yaml`);
+  em CachyOS mostra o perfil de performance CachyOS; em hosts fora do piso do
+  manifesto os cards aparecem indisponíveis com o motivo; `cleanup` aparece em
+  todos. Tudo com check-mode (comando exato + risco) e sem auto-execução.

@@ -54,5 +54,14 @@ Para garantir que scripts autônomos (como Playwright) funcionem a partir de qua
 ### C. Pasta de Scratch Padrão dos Agentes LLM (`ENVCTL_TEMP`)
 Todo arquivo temporário criado por agentes LLM (downloads, builds, extrações, screenshots) deve ir para `C:\temp` — pasta na raiz do disco, sem relação com o OpenCode, facilitando identificação e exclusão. `envctl run cleanup` remove scratch com mais de 24h.
 
-### D. Automação de Browser (`pw` + playwright-cli)
+### D. Debloat & otimizações
+- `envctl run debloat` aplica o debloat nativo opt-in (100 itens: telemetria,
+  privacidade, gaming, Appx, serviços, startup; Administrador recomendado).
+- Extra **Chris Titus Tech WinUtil** (MIT — https://github.com/ChrisTitusTech/winutil):
+  `envctl run winutil` executa o preset Standard
+  (`& ([ScriptBlock]::Create((irm https://christitus.com/win))) -Preset Standard`).
+- Na UI (`--ui`), a aba **debloat & otimizações** detecta o Windows e apresenta
+  essas opções + tweaks + limpeza, com check-mode e avisos de risco.
+
+### E. Automação de Browser (`pw` + playwright-cli)
 - O `envctl` provisiona o `playwright-cli` (via npm global do Node de sistema) com o wrapper `pw` (hang-safe no Windows, via `~/.local/bin/pw.cjs` + `pw.cmd`) para automação determinística no shell, usando o Chromium próprio do Playwright (`ms-playwright`). O MCP `chrome-devtools` e o Google Chrome do sistema não são mais provisionados (descontinuados em 2027-01-01; navegação pontual usa as ferramentas nativas do OpenCode).

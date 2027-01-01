@@ -190,6 +190,11 @@ func startConsoleServer(ctx context.Context, rt uiRuntime, noOpen bool) (*consol
 		repairs = appCtx.consoleRepairs()
 	}
 	uc := usecase.NewUIConsoleUseCase(audit, appCtxFSManager(), srv, repairs)
+	if appCtx != nil && appCtx.ManifestRepo != nil {
+		if opts, runners, label := appCtx.consoleOptimizations(); len(opts) > 0 {
+			uc.SetOptimizations(opts, runners, label)
+		}
+	}
 	uiweb.RegisterConsoleHandlers(srv, uc)
 
 	errCh := make(chan error, 1)

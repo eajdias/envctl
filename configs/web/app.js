@@ -13,6 +13,11 @@
   let auditing = false;
   let auditStartedAt = 0;
   let auditTicker = null;
+  let optimizations = [];
+  let platform = "";
+  let pendingKind = "fix";
+  let pendingOptimization = "";
+  let optimizationRunning = "";
 
   function appendLog(text, target) {
     const box = $(target || "#log");
@@ -230,6 +235,8 @@
   function applyState(data) {
     if (Array.isArray(data.diagnostics)) diagnostics = data.diagnostics;
     if (Array.isArray(data.backups)) backups = data.backups;
+    if (Array.isArray(data.optimizations)) optimizations = data.optimizations;
+    if (typeof data.platform === "string") platform = data.platform;
     if (typeof data.auditing === "boolean") {
       auditing = data.auditing;
       if (auditing) {
@@ -240,6 +247,95 @@
       }
     }
     render();
+    renderOptimizations();
+  }
+
+  const OPT_GROUPS = [
+    ["debloat", "Debloat"],
+    ["optimization", "Otimizações"],
+    ["cleanup", "Limpeza"],
+  ];
+  const RISK_LABELS = { low: "risco baixo", medium: "risco médio", high: "risco alto" };
+
+  function optimizationCardHTML(o) {
+    const tags = [];
+    if (o.risk && RISK_LABELS[o.risk]) {
+      tags.push('<span class="opt-tag ' + esc(o.risk) + '">' + esc(RISK_LABELS[o.risk]) + "</span>");
+    }
+    if (o.requires_admin) tags.push('<span class="opt-tag medium">requer Administrador</span>');
+    if (o.external) tags.push('<span class="opt-tag high">script externo</span>');
+    if (!o.external && o.undoable === false) tags.push('<span class="opt-tag">sem undo</span>');
+    const cmd =
+      '<div class="item-cmd"><b>$</b> ' +
+      esc(o.command || "") +
+      (o.source_command ? '<br><b>&gt;</b> ' + esc(o.source_command) : "") +
+      "</div>";
+    let credit = "";
+    if (o.credit) {
+      const label = esc(o.credit);
+      const creditHTML = o.credit_url
+        ? '<a href="' + esc(o.credit_url) + '" target="_blank" rel="noopener noreferrer">' + label + "</a>"
+        : label;
+      credit =
+        '<div class="opt-credit">Crédito: ' + creditHTML +
+        (o.credit_url ? " · " + esc(o.credit_url) : "") +
+        "</div>";
+    }
+    let action = "";
+    if (o.available) {
+      const running = optimizationRunning === o.id;
+      const busy = optimizationRunning !== "" && !running;
+      action =
+        '<div class="opt-actions"><button class="btn small" type="button" data-run-opt="' +
+        esc(o.id) +
+        '"' +
+        (running || busy ? " disabled" : "") +
+        ">" +
+        (running ? "Executando…" : "Executar") +
+        "</button></div>";
+    } else {
+      action =
+        '<div class="opt-unavailable">Indisponível neste host: ' +
+        esc(o.unavailable_reason || "não suportado") +
+        "</div>";
+    }
+    return (
+      '<div class="opt-card' +
+      (o.available ? "" : " unavailable") +
+      '"><div class="opt-head"><p class="opt-title">' +
+      esc(o.title || o.id) +
+      '</p></div><div class="opt-tags">' +
+      tags.join("") +
+      '</div><p class="item-desc">' +
+      esc(o.description || "") +
+      "</p>" +
+      cmd +
+      credit +
+      action +
+      "</div>"
+    );
+  }
+
+  function renderOptimizations() {
+    const box = $("#optimizations-list");
+    if (!box) return;
+    $("#opt-platform").textContent = platform ? "Sistema detectado: " + platform : "";
+    if (!optimizations.length) {
+      box.innerHTML = '<p class="lead">Nenhuma otimização disponível para este sistema.</p>';
+      return;
+    }
+    const parts = [];
+    OPT_GROUPS.forEach(([key, label]) => {
+      const items = optimizations.filter((o) => o.group === key);
+      if (!items.length) return;
+      parts.push('<section class="opt-group"><h2>' + esc(label) + "</h2>" + items.map(optimizationCardHTML).join("") + "</section>");
+    });
+    const known = new Set(OPT_GROUPS.map((g) => g[0]));
+    const rest = optimizations.filter((o) => !known.has(o.group));
+    if (rest.length) {
+      parts.push('<section class="opt-group"><h2>Outros</h2>' + rest.map(optimizationCardHTML).join("") + "</section>");
+    }
+    box.innerHTML = parts.join("");
   }
 
   async function loadConsole() {
@@ -276,9 +372,11 @@
         break;
       case "run.step":
         appendLog("step " + (ev.step || "") + " " + (ev.current || 0) + "/" + (ev.total || 0), "#run-log");
+        appendLog("step " + (ev.step || "") + " " + (ev.current || 0) + "/" + (ev.total || 0), "#opt-log");
         break;
       case "run.outcome":
         appendLog("outcome " + (ev.outcome || "") + " " + (ev.step || ""), "#run-log");
+        appendLog("outcome " + (ev.outcome || "") + " " + (ev.step || ""), "#opt-log");
         break;
       case "run.backup":
         if (ev.backup_path && !backups.includes(ev.backup_path)) {
@@ -286,9 +384,11 @@
           renderBackups();
         }
         appendLog("backup " + (ev.backup_path || ""), "#run-log");
+        appendLog("backup " + (ev.backup_path || ""), "#opt-log");
         break;
       case "session.done":
         appendLog("done " + (ev.message || ""), "#run-log");
+        appendLog("done " + (ev.message || ""), "#opt-log");
         break;
       default:
         appendLog(ev.type || "event");
@@ -327,7 +427,11 @@
         toast("Nenhum comando aplicável");
         return;
       }
+      pendingKind = "fix";
+      pendingOptimization = "";
       pendingCodes = codes;
+      $("#confirm-title").textContent = "Confirmar mutação (check-mode)";
+      $("#btn-authorize").textContent = "Autorizar e aplicar";
       $("#confirm-desc").textContent =
         codes.length + (codes.length === 1 ? " correção será executada" : " correções serão executadas") +
         " via os comandos idempotentes do envctl. Nada é escrito antes da sua autorização.";
@@ -341,6 +445,53 @@
 
   function closeConfirm() {
     $("#confirm-sheet").classList.remove("open");
+  }
+
+  function askOptimization(id) {
+    const opt = optimizations.find((o) => o.id === id);
+    if (!opt) {
+      toast("Otimização não encontrada");
+      return;
+    }
+    if (!opt.available) {
+      toast("Indisponível: " + (opt.unavailable_reason || "não suportado neste host"));
+      return;
+    }
+    pendingKind = "optimization";
+    pendingOptimization = id;
+    pendingCodes = [];
+    const notes = [];
+    if (opt.risk) notes.push("Risco: " + (RISK_LABELS[opt.risk] || opt.risk) + ".");
+    if (opt.requires_admin) notes.push("Requer execução como Administrador.");
+    if (opt.external) notes.push("Executa script externo de terceiros — sem desfazer automático pelo envctl.");
+    else if (opt.undoable === false) notes.push("Sem desfazer automático.");
+    $("#confirm-title").textContent = "Confirmar otimização (check-mode)";
+    $("#btn-authorize").textContent = "Autorizar e executar";
+    $("#confirm-desc").textContent = (opt.description || "") + (notes.length ? " " + notes.join(" ") : "");
+    $("#confirm-cmds").textContent =
+      "$ " + (opt.command || "") + (opt.source_command ? "\n  ↳ " + opt.source_command : "");
+    $("#confirm-sheet").classList.add("open");
+    $("#btn-authorize").focus();
+  }
+
+  async function runOptimization(id) {
+    optimizationRunning = id;
+    setArmed(true);
+    renderOptimizations();
+    appendLog("optimization " + id + " iniciando…", "#opt-log");
+    try {
+      const data = await api("POST", "/api/optimizations/run", { id });
+      toast("Otimização executada: " + id + " (" + (data.status || "ok") + ")");
+      if (Array.isArray(data.optimizations)) optimizations = data.optimizations;
+    } catch (err) {
+      toast("Falha na otimização: " + err.message);
+      appendLog("optimization " + id + " falhou: " + err.message, "#opt-log");
+    } finally {
+      optimizationRunning = "";
+      setArmed(false);
+      renderOptimizations();
+      loadConsole();
+    }
   }
 
   function startUndoCountdown(seconds) {
@@ -362,6 +513,13 @@
   }
 
   async function authorize() {
+    if (pendingKind === "optimization" && pendingOptimization) {
+      const id = pendingOptimization;
+      pendingOptimization = "";
+      closeConfirm();
+      runOptimization(id);
+      return;
+    }
     const codes = pendingCodes.slice();
     if (!codes.length) return;
     closeConfirm();
@@ -427,6 +585,8 @@
   $("#btn-authorize").addEventListener("click", authorize);
   $("#btn-cancel-confirm").addEventListener("click", () => {
     closeConfirm();
+    pendingKind = "fix";
+    pendingOptimization = "";
     pendingCodes = [];
     toast("Nenhuma alteração feita (read-only)");
   });
@@ -442,6 +602,10 @@
     const btn = e.target.closest("[data-restore]");
     if (btn) restoreBackup(btn.dataset.restore);
   });
+  $("#optimizations-list").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-run-opt]");
+    if (btn) askOptimization(btn.dataset.runOpt);
+  });
 
   $("#btn-backups").addEventListener("click", () => {
     const open = $("#backups-list").classList.toggle("open");
@@ -451,18 +615,23 @@
     const open = $("#log").classList.toggle("open");
     $("#btn-log").textContent = open ? "Ocultar log" : "Abrir log";
   });
+  $("#btn-opt-log").addEventListener("click", () => {
+    const open = $("#opt-log").classList.toggle("open");
+    $("#btn-opt-log").textContent = open ? "Ocultar log" : "Abrir log";
+  });
   $("#btn-theme").addEventListener("click", () => {
     const light = document.body.classList.toggle("light");
     $("#btn-theme").textContent = light ? "tema escuro" : "tema claro";
   });
 
   function showView(view) {
-    ["doctor", "parts", "run"].forEach((name) => {
+    ["doctor", "optimizations", "parts", "run"].forEach((name) => {
       $("#tab-" + name).classList.toggle("active", name === view);
       $("#view-" + name).classList.toggle("hidden", name !== view);
     });
   }
   $("#tab-doctor").addEventListener("click", () => showView("doctor"));
+  $("#tab-optimizations").addEventListener("click", () => showView("optimizations"));
   $("#tab-parts").addEventListener("click", () => showView("parts"));
   $("#tab-run").addEventListener("click", () => showView("run"));
 
