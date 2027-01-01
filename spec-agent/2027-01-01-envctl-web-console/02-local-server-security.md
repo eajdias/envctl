@@ -16,12 +16,15 @@ type Policy struct {
     SessionName string        // "envctl_session_<port>"
     CSRFName    string        // "envctl_csrf_<port>"
 }
-func ListenLoopback() (net.Listener, int, error)         // "127.0.0.1:0"; nunca "localhost"/"0.0.0.0"
-func NewSigninCode(p Policy) (string, error)              // 32 bytes crypto/rand, hex/base64url, uso único, TTL
-func SecurityMiddleware(next http.Handler, p Policy) http.Handler
-func IssueSession(w http.ResponseWriter, r *http.Request, p Policy) error // consome ?code=, 302 "/", HttpOnly+SameSite=Strict cookie
-// variáveis de teste (package-internal): codeStore, sessionStore em memória
+func ListenLoopback() (net.Listener, int, error)           // "127.0.0.1:0"; nunca "localhost"/"0.0.0.0"
+func listenLoopbackAddr(addr string) (net.Listener, error) // recusa hostname e IP não-loopback
+func NewSecurity(p Policy) *Security
+func (s *Security) NewSigninCode() (string, error)         // 32 bytes crypto/rand, uso único, TTL
+func (s *Security) Middleware(next http.Handler) http.Handler
+// estado em memória no Security: codes (sha256->exp), sessions (token->csrf), attempts (rate limit)
+// handleLogin consome ?code= em GET /login, responde 302 "/" e emite cookies HttpOnly/SameSite=Strict
 ```
+Implementado em `internal/infra/uiweb/security.go`; `Security` isola o estado por instância (testável em paralelo) em vez de variáveis de pacote.
 Regras do middleware:
 1. `Host` deve ser exatamente `127.0.0.1:<port>` ou `[::1]:<port>` (rejeita `localhost`, hostname arbitrário e DNS rebinding → 403).
 2. `Origin`, quando presente, deve ser igual ao origin do servidor; `Sec-Fetch-Site` deve ser `same-origin` ou `none` (rejeita `cross-site` e `same-site` → 403).
@@ -32,7 +35,7 @@ Regras do middleware:
 ## Passos
 - [ ] Escrever testes RED: host rebinding, Origin cross-site, `Sec-Fetch-Site`, CSRF ausente/inválido, code reusado/expirado, rate-limit, CSP headers, `ListenLoopback` recusando bind não-loopback.
 - [ ] Rodar RED e registrar a falha.
-- [ ] Implementar `ListenLoopback`, store em memória com mutex + expiração, `IssueSession` e `SecurityMiddleware`.
+- [ ] Implementar `ListenLoopback`, `Security` (stores em memória com mutex + expiração), `NewSigninCode` e `Middleware`.
 - [ ] Rodar GREEN + `go vet` + `go build` + `gofmt`.
 
 ## Critérios de aceite (Dado/Quando/Então)

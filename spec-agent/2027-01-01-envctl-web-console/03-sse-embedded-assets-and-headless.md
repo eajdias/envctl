@@ -17,7 +17,7 @@ func NewServer(p Policy) (*Server, error)                      // usa ListenLoop
 func (s *Server) SigninURL() string                            // http://127.0.0.1:<port>/login?code=<one-time>
 func (s *Server) Subscribe() <-chan repository.ProgressEvent   // fan-out thread-safe, buffer + drop-oldest ou blocking com ctx
 func (s *Server) Publish(repository.ProgressEvent)
-func (s *Server) Handler() http.Handler                        // SecurityMiddleware + rotas abaixo
+func (s *Server) Handler() http.Handler                        // Security.Middleware + rotas abaixo
 func (s *Server) Serve(ctx context.Context) error              // desliga no cancel
 // Rotas: GET /login, GET / (index.html), GET /app.css, GET /app.js,
 //        GET /events (text/event-stream, JSON de ProgressEvent + heartbeat),

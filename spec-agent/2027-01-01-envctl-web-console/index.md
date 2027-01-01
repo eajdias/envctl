@@ -40,7 +40,7 @@ Rodar `envctl <comando> --ui` no terminal e abrir uma **janela UI interativa loc
 | Task | Status | Evidência do `done` |
 |---|---|---|
 | 01 | done | `go test ./internal/domain/entity ./internal/domain/repository -run 'TestDiagnosticStructured\|TestDiagnosticBuilders\|TestSuppressDependents\|TestNoopReporter\|TestEventTypeWireNames' -v` PASS (RED observado antes) + `go vet ./internal/domain/... && go build ./... && gofmt -l` limpos |
-| 02 | pending | — |
+| 02 | done | `go test ./internal/infra/uiweb -v` PASS (RED observado antes: `undefined: Security/NewSecurity/Policy/listenLoopbackAddr`); `go vet ./internal/infra/uiweb && go build ./... && gofmt -l` limpos; `-race` indisponível local (CGO_ENABLED=0), coberto no CI |
 | 03 | pending | — |
 | 04 | pending | — |
 | 05 | pending | — |

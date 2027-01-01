@@ -12,7 +12,7 @@ Conectar o servidor local e o `UIConsoleUseCase` aos comandos Cobra existentes, 
 ```go
 // internal/ui/cli/ui_console.go
 func runWithUI(ctx context.Context, command string, start func(context.Context, repository.ProgressReporter) error) error
-// 1. cria uiweb.NewServer(policy) + uiweb.NewSigninCode
+// 1. cria uiweb.NewServer(policy) + sec.NewSigninCode()
 // 2. liga reporter ao servidor (ProgressReporter -> Server.Publish)
 // 3. ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 // 4. go srv.Serve(ctx) (goroutine com dono: cancel no return)
