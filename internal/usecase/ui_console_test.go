@@ -319,6 +319,73 @@ func TestUIConsoleRestoreBackupWritesOriginalAndBacksUpCurrent(t *testing.T) {
 	}
 }
 
+func TestNormalizeDiagnosticExtractsPrimaryActionFromProseHint(t *testing.T) {
+	cases := []struct {
+		name    string
+		cat     entity.DiagnosticStatus
+		fixHint string
+		want    string
+	}{
+		{"single-quoted simple command", entity.DiagWarning, "run 'envctl run shell' to apply NODE_PATH", "envctl run shell"},
+		{"backtick command", entity.DiagError, "run `envctl run skills` to redeploy", "envctl run skills"},
+		{"flag-bearing command stays manual", entity.DiagWarning, "run `envctl run desktop --profile desktop-atual --with-performance`", ""},
+		{"second command wins when first has flags", entity.DiagWarning, "run `envctl run desktop --with-rede` or `envctl run shell`", "envctl run shell"},
+		{"info never gets primary action", entity.DiagInfo, "run 'envctl run shell'", ""},
+		{"prose without envctl", entity.DiagWarning, "fix it manually", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var d entity.Diagnostic
+			switch tc.cat {
+			case entity.DiagError:
+				d = entity.Error("Shell", "bashrc", "details", tc.fixHint)
+			case entity.DiagInfo:
+				d = entity.Info("Shell", "bashrc", "details", tc.fixHint)
+			default:
+				d = entity.Warn("Shell", "bashrc", "details", tc.fixHint)
+			}
+			got := normalizeDiagnostic(d)
+			if got.Code == "" {
+				t.Fatal("normalizeDiagnostic left Code empty")
+			}
+			if got.PrimaryAction != tc.want {
+				t.Fatalf("PrimaryAction = %q, want %q", got.PrimaryAction, tc.want)
+			}
+		})
+	}
+}
+
+func TestUIConsoleAuditNormalizesProseHintAndRunsSubsystemRepair(t *testing.T) {
+	diag := entity.Warn("Shell", "bashrc", "shim morto", "run 'envctl run shell' to remove it")
+	calls := 0
+	uc, _, _, _ := newConsoleTest(t, []entity.Diagnostic{diag}, map[string]func(context.Context) error{
+		"envctl run shell": func(context.Context) error { calls++; return nil },
+	})
+	if _, err := uc.Audit(context.Background()); err != nil {
+		t.Fatalf("Audit: %v", err)
+	}
+	diags := uc.Diagnostics()
+	if len(diags) != 1 {
+		t.Fatalf("Diagnostics() = %+v, want 1", diags)
+	}
+	if diags[0].Code == "" || diags[0].PrimaryAction != "envctl run shell" {
+		t.Fatalf("normalized diagnostic = %+v, want Code and PrimaryAction set", diags[0])
+	}
+	if got := uc.PreviewCommands([]string{diags[0].Code}); len(got) != 1 || got[0] != "$ envctl run shell" {
+		t.Fatalf("PreviewCommands = %v, want [$ envctl run shell]", got)
+	}
+	events, err := uc.Apply(context.Background(), []string{diags[0].Code}, 0)
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("repair calls = %d, want 1", calls)
+	}
+	if len(events) == 0 || events[len(events)-1].Outcome != "changed" {
+		t.Fatalf("events = %+v, want changed outcome", events)
+	}
+}
+
 func TestUIConsoleBackupsAndDiagnosticsReturnCopies(t *testing.T) {
 	diag := entity.Warn("Git", "repo", "drift").WithCode("git.drift").WithPrimaryAction("envctl run git")
 	uc, _, _, _ := newConsoleTest(t, []entity.Diagnostic{diag}, map[string]func(context.Context) error{

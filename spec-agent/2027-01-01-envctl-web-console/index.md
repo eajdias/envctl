@@ -43,7 +43,7 @@ Rodar `envctl <comando> --ui` no terminal e abrir uma **janela UI interativa loc
 | 02 | done | `go test ./internal/infra/uiweb -v` PASS (RED observado antes: `undefined: Security/NewSecurity/Policy/listenLoopbackAddr`); `go vet ./internal/infra/uiweb && go build ./... && gofmt -l` limpos; `-race` indisponível local (CGO_ENABLED=0), coberto no CI |
 | 03 | done | `go test ./internal/infra/uiweb -v` PASS (RED observado antes: `undefined: Server/NewServer/detectHeadless/openCommand/forwardHintFor`); `go vet ./... && go build ./...`; `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/envctl` OK; `gofmt -l` limpo |
 | 04 | done | `go test ./internal/usecase -run TestUIConsole -v` e `go test ./internal/infra/uiweb -run TestConsoleHandlers -v` PASS (RED observado antes: `undefined: UIConsoleUseCase/NewUIConsoleUseCase/ErrApplyCancelled/RegisterConsoleHandlers`); `go test ./...` verde; `go vet ./... && go build ./... && gofmt -l` limpos |
-| 05 | pending | — |
+| 05 | done | `go test ./internal/ui/cli -run 'TestUIRequested\|TestRegisterUIFlags\|TestStartConsole\|TestRunDoctorWithUI\|TestRunMaybeUI' -v` PASS + `go test ./internal/usecase -run 'TestNormalize\|TestUIConsoleAuditNormalizes' -v` PASS; `go test ./...`, `go vet ./...`, `go build ./...`, cross-compile `GOOS=windows CGO_ENABLED=0` e `gofmt -l` limpos |
 | 06 | pending | — |
 | 07 | pending | — |
 

@@ -160,6 +160,13 @@ func (s *Server) subscribe() (<-chan repository.ProgressEvent, func()) {
 // Report implements repository.ProgressReporter by publishing the event.
 func (s *Server) Report(ev repository.ProgressEvent) { s.Publish(ev) }
 
+// History returns a snapshot copy of the bounded event history.
+func (s *Server) History() []repository.ProgressEvent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]repository.ProgressEvent(nil), s.history...)
+}
+
 // Publish records ev in the bounded history and fans it out to subscribers.
 // Slow subscribers drop their oldest buffered event instead of blocking.
 func (s *Server) Publish(ev repository.ProgressEvent) {

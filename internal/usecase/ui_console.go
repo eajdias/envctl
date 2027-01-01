@@ -88,6 +88,9 @@ func (uc *UIConsoleUseCase) Audit(ctx context.Context) (*AuditReport, error) {
 		return nil, errors.New("ui console: audit returned a nil report")
 	}
 	diags := entity.SuppressDependents(report.Diagnostics)
+	for i := range diags {
+		diags[i] = normalizeDiagnostic(diags[i])
+	}
 	uc.mu.Lock()
 	uc.diagnostics = append([]entity.Diagnostic(nil), diags...)
 	uc.mu.Unlock()
@@ -96,6 +99,84 @@ func (uc *UIConsoleUseCase) Audit(ctx context.Context) (*AuditReport, error) {
 		uc.emit(repository.ProgressEvent{Type: repository.EventDiagnostic, Diagnostic: &d})
 	}
 	return report, nil
+}
+
+// normalizeDiagnostic fills the structured fields for diagnostics emitted
+// before the doctor audit adopted codes: a stable Code is derived from
+// System+Target, and a simple "envctl run <subsystem>" hint becomes the
+// PrimaryAction. Manual/flag-bearing hints (e.g. "run desktop --profile ...")
+// stay advisory, and INFO items never acquire a PrimaryAction.
+func normalizeDiagnostic(d entity.Diagnostic) entity.Diagnostic {
+	if d.Code == "" {
+		d.Code = slugCode(d.System, d.Target)
+	}
+	if d.PrimaryAction == "" && d.Category != entity.DiagInfo && d.FixHint != "" {
+		if cmd, ok := extractRunCommand(d.FixHint); ok {
+			d.PrimaryAction = cmd
+		}
+	}
+	return d
+}
+
+func slugCode(system, target string) string {
+	parts := []string{}
+	for _, raw := range []string{system, target} {
+		var b strings.Builder
+		lastDash := false
+		for _, r := range strings.ToLower(raw) {
+			if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+				b.WriteRune(r)
+				lastDash = false
+			} else if !lastDash && b.Len() > 0 {
+				b.WriteByte('-')
+				lastDash = true
+			}
+		}
+		slug := strings.Trim(b.String(), "-")
+		if slug != "" {
+			parts = append(parts, slug)
+		}
+	}
+	if len(parts) == 0 {
+		return "diag.unknown"
+	}
+	return "diag." + strings.Join(parts, ".")
+}
+
+func extractRunCommand(hint string) (string, bool) {
+	const prefix = "envctl run "
+	search := 0
+	for {
+		rel := strings.Index(hint[search:], prefix)
+		if rel < 0 {
+			return "", false
+		}
+		start := search + rel + len(prefix)
+		rest := hint[start:]
+		end := 0
+		for end < len(rest) && (isTokenChar(rest[end])) {
+			end++
+		}
+		if end > 0 {
+			var next byte
+			if end < len(rest) {
+				next = rest[end]
+			}
+			tail := strings.TrimLeft(rest[end:], " \t")
+			hasFlags := strings.HasPrefix(tail, "-")
+			switch next {
+			case 0, '\'', '`', '"', ')', ';', ',', '.', ' ', '\t':
+				if !hasFlags {
+					return "envctl run " + rest[:end], true
+				}
+			}
+		}
+		search = start
+	}
+}
+
+func isTokenChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '-'
 }
 
 // Diagnostics returns a copy of the latest audit diagnostics.
@@ -132,7 +213,7 @@ func (uc *UIConsoleUseCase) PreviewCommands(codes []string) []string {
 		if !ok || strings.TrimSpace(d.PrimaryAction) == "" {
 			continue
 		}
-		if _, ok := uc.repairs[code]; !ok {
+		if _, ok := uc.repairFor(d); !ok {
 			continue
 		}
 		cmd := "$ " + d.PrimaryAction
@@ -143,6 +224,22 @@ func (uc *UIConsoleUseCase) PreviewCommands(codes []string) []string {
 		commands = append(commands, cmd)
 	}
 	return commands
+}
+
+// repairFor resolves the repair closure by diagnostic code first, then by the
+// exact PrimaryAction command (so prose-derived actions map to subsystem keys).
+func (uc *UIConsoleUseCase) repairFor(d entity.Diagnostic) (func(context.Context) error, bool) {
+	if d.Code != "" {
+		if fn, ok := uc.repairs[d.Code]; ok && fn != nil {
+			return fn, true
+		}
+	}
+	if d.PrimaryAction != "" {
+		if fn, ok := uc.repairs[d.PrimaryAction]; ok && fn != nil {
+			return fn, true
+		}
+	}
+	return nil, false
 }
 
 // Apply validates every requested code, waits out the undo window (cancellable
@@ -172,8 +269,8 @@ func (uc *UIConsoleUseCase) Apply(ctx context.Context, codes []string, undoWindo
 			uc.mu.Unlock()
 			return nil, fmt.Errorf("ui console: diagnostic %q is manual and cannot be auto-applied", code)
 		}
-		fn, ok := uc.repairs[code]
-		if !ok || fn == nil {
+		fn, ok := uc.repairFor(d)
+		if !ok {
 			uc.mu.Unlock()
 			return nil, fmt.Errorf("ui console: no repair registered for %q", code)
 		}

@@ -11,14 +11,24 @@ Conectar o servidor local e o `UIConsoleUseCase` aos comandos Cobra existentes, 
 ## Interfaces
 ```go
 // internal/ui/cli/ui_console.go
-func runWithUI(ctx context.Context, command string, start func(context.Context, repository.ProgressReporter) error) error
-// 1. cria uiweb.NewServer(policy) + sec.NewSigninCode()
-// 2. liga reporter ao servidor (ProgressReporter -> Server.Publish)
-// 3. ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-// 4. go srv.Serve(ctx) (goroutine com dono: cancel no return)
-// 5. se !Headless() && !uiNoOpen -> OpenBrowser(srv.SigninURL()); senão imprimir ForwardHint
-// 6. executa start(ctx, reporter); publica EventDone; aguarda cancel ou fim
+func registerUIFlags(fs *pflag.FlagSet) // --ui, --ui-no-open (defaults false)
+func uiRequested(flagUI, flagNoOpen bool, getenv func(string) string, headless bool) (enabled, noOpen bool)
+//   flags vencem ENVCTL_UI=off; ENVCTL_UI=auto só liga com GUI (!headless); on liga sempre
+type uiRuntime struct { assets fs.FS; out io.Writer; open func(string) error; headless func() bool;
+    newSrv func(uiweb.Policy, fs.FS) (*uiweb.Server, error); audit usecase.AuditExecutor;
+    repairs map[string]func(context.Context) error; onServer func(*uiweb.Server) }
+func defaultUIRuntime() uiRuntime // fs.Sub(appCtx.EmbeddedFS,"configs/web"), uiweb.OpenBrowser/Headless, audit+repairs do AppContext
+func startConsoleServer(ctx, rt, noOpen) (*consoleSession, error)
+//   cria server, registra RegisterConsoleHandlers(uc), go srv.Serve(ctx), imprime ForwardHint/URL e chama rt.open
+func runDoctorWithUI(ctx, rt, noOpen) error // servidor + uc.Audit(ctx) read-only + espera Ctrl-C/erro
+func runMaybeUI(ctx, rt, target string, dry bool, fn func() error) error
+//   sem UI: chama fn direto (saída byte-idêntica). Com UI: sobe servidor, publica EventStep, roda fn,
+//   publica EventOutcome (changed|failed|skipped em dry-run) + EventDone e espera Ctrl-C.
+func (a *AppContext) consoleRepairs() map[string]func(context.Context) error
+//   códigos estáveis (shell.*, skills.frontmatter, providers.cli, packages.*) + aliases literais
+//   "envctl run <subsystem>" -> mesma closure do usecase existente; sem entrada = manual
 ```
+`UIConsoleUseCase.Audit` normaliza diagnósticos legados: deriva `Code` de `System+Target` quando vazio e extrai `PrimaryAction` de `FixHint` em prosa **somente** quando contém `envctl run <subsystem>` simples (sem flags); itens `INFO` e hints com flags (`envctl run desktop --profile ...`) permanecem manuais. `run` cobre `runTargets`, `all`, `windows`, `vps`, `cachyos`, `desktop`, `services`, `performance`; a granularidade de `ok` vs `changed` por subsistema fica para quando os wrappers retornarem convergência (hoje: `changed` em sucesso, `skipped` em `--dry-run`, `failed` em erro).
 Flags persistentes em `rootCmd`: `--ui` (bool, default false) e `--ui-no-open` (bool, default false, útil para imprimir URL/forward sem abrir browser). Variável `ENVCTL_UI=auto|on|off` (default `off` no CLI) permite ao operador habilitar auto-detecção por máquina sem mudar o default do CLI; `--ui` força `on`, `--ui-no-open` força abertura apenas por URL.
 - `uiweb.ShouldAutoOpen()` (Go, usado por `ENVCTL_UI=auto`; o bootstrap Day-0 da Task 06 aplica o equivalente em PowerShell/Bash): exige terminal interativo (`golang.org/x/term.IsTerminal`, já no `go.mod` como indireto) + não `CI` + não sessão de serviço; Linux também exige `$DISPLAY` ou `$WAYLAND_DISPLAY` e ausência de `SSH_CONNECTION`/`SSH_TTY`. Windows: sessão `UserInteractive` não-`Service` com console anexado. Em headless/SSH/CI retorna `false` e **nunca** abre browser nem imprime `ssh -L` sem `--ui` explícito.
 - `doctor --ui`: roda `appCtx.UIConsoleUC.Audit(ctx)` com `ProgressReporter` ligado ao SSE; **não** chama `renderReport` (a UI renderiza o relatório); mantém `doctor` sem `--ui` exatamente como hoje.
