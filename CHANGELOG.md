@@ -13,6 +13,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.3.0](https://github.com/eajdias/envctl/compare/v2.2.0...v2.3.0) (2027-01-01)
+
 ### Added
 
 - **UI local (`envctl <comando> --ui`, ADR 0013):** o binário agora embute um

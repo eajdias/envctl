@@ -55,6 +55,7 @@ func NewServer(p Policy, assets fs.FS) (*Server, error) {
 	sec := NewSecurity(p)
 	code, err := sec.NewSigninCode()
 	if err != nil {
+		//nolint:errcheck // best-effort cleanup on the error path; the signin failure is the error to return.
 		_ = ln.Close()
 		return nil, fmt.Errorf("uiweb: signin code: %w", err)
 	}
@@ -124,7 +125,9 @@ func (s *Server) serveAsset(w http.ResponseWriter, name, contentType string) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	if _, err := w.Write(data); err != nil {
+		return
+	}
 }
 
 // Subscribe returns a channel that receives every event published after the
@@ -213,7 +216,9 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	ch, cancel := s.subscribe()
 	defer cancel()
 
-	_, _ = fmt.Fprint(w, ": connected\n\n")
+	if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
+		return
+	}
 	flusher.Flush()
 
 	ticker := time.NewTicker(heartbeatInterval)
@@ -274,6 +279,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
 		defer cancel()
+		//nolint:errcheck // best-effort graceful shutdown; Serve returns nil once the listener is released.
 		_ = s.httpSrv.Shutdown(shutdownCtx)
 		s.closeSubscribers()
 		<-errCh

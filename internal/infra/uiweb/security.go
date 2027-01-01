@@ -117,6 +117,7 @@ func ListenLoopback() (net.Listener, int, error) {
 		}
 		tcpAddr, ok := ln.Addr().(*net.TCPAddr)
 		if !ok {
+			//nolint:errcheck // best-effort cleanup before retrying the bind.
 			_ = ln.Close()
 			lastErr = errors.New("listener is not TCP")
 			continue
