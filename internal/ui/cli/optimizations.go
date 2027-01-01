@@ -18,7 +18,7 @@ const (
 	// (Standard preset) exposed as envctl's extra debloat.
 	winUtilSourceCommand = `& ([ScriptBlock]::Create((irm https://christitus.com/win))) -Preset Standard`
 	winUtilCredit        = "Chris Titus Tech — WinUtil (MIT)"
-	winUtilCreditURL     = "https://github.com/ChrisTitusTech/winutil"
+	winUtilProjectURL    = "https://github.com/ChrisTitusTech/winutil"
 )
 
 func winUtilPowerShellArgs() []string {
@@ -26,6 +26,7 @@ func winUtilPowerShellArgs() []string {
 }
 
 func runWinUtil(ctx context.Context) error {
+	//nolint:gosec // fixed executable + fixed documented arguments; no user-controlled input.
 	cmd := exec.CommandContext(ctx, "powershell.exe", winUtilPowerShellArgs()...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -37,10 +38,10 @@ func runWinUtil(ctx context.Context) error {
 
 func runWinUtilProvisioning() {
 	if runtime.GOOS != "windows" {
-		pterm.Info.Printf("WinUtil (Chris Titus Tech) é um extra de debloat exclusivo do Windows — %s\n", winUtilCreditURL)
+		pterm.Info.Printf("WinUtil (Chris Titus Tech) é um extra de debloat exclusivo do Windows — %s\n", winUtilProjectURL)
 		return
 	}
-	pterm.Info.Printf("%s\n  fonte: %s\n  comando: %s\n", winUtilCredit, winUtilCreditURL, winUtilSourceCommand)
+	pterm.Info.Printf("%s\n  fonte: %s\n  command: %s\n", winUtilCredit, winUtilProjectURL, winUtilSourceCommand)
 	if dryRunSkip("winutil") {
 		return
 	}
@@ -82,7 +83,7 @@ func buildOptimizationOptions(
 				Command:       "envctl run winutil",
 				SourceCommand: winUtilSourceCommand,
 				Risk:          "high", RequiresAdmin: true, Undoable: false, External: true,
-				Credit: winUtilCredit, CreditURL: winUtilCreditURL,
+				Credit: winUtilCredit, CreditURL: winUtilProjectURL,
 				Available: true,
 			},
 			usecase.OptimizationOption{
