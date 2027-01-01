@@ -215,6 +215,9 @@ func TestConsoleHandlersAuditPreviewApplyUndoRestore(t *testing.T) {
 	if diags, ok := body["diagnostics"].([]any); !ok || len(diags) != 2 {
 		t.Fatalf("audit diagnostics = %v, want 2", body["diagnostics"])
 	}
+	if auditing, ok := body["auditing"].(bool); !ok || auditing {
+		t.Fatalf("audit auditing = %v, want false", body["auditing"])
+	}
 
 	// Preview lists only actionable commands.
 	code, body = h.do(t, http.MethodPost, "/api/preview", map[string]any{"codes": []string{"shell.bashrc", "worktree.prunable"}}, map[string]string{"csrf": "1"})

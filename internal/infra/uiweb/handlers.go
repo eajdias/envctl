@@ -21,6 +21,7 @@ const (
 type consoleState struct {
 	Diagnostics []entity.Diagnostic `json:"diagnostics"`
 	Backups     []string            `json:"backups"`
+	Auditing    bool                `json:"auditing"`
 }
 
 type codesRequest struct {
@@ -54,7 +55,7 @@ type restoreRequest struct {
 // delegate to UIConsoleUseCase (audit read-only, repairs via check-mode).
 func RegisterConsoleHandlers(s *Server, uc *usecase.UIConsoleUseCase) {
 	s.HandleFunc("GET /api/console", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups()})
+		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups(), Auditing: uc.Auditing()})
 	})
 
 	s.HandleFunc("POST /api/audit", func(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +63,7 @@ func RegisterConsoleHandlers(s *Server, uc *usecase.UIConsoleUseCase) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups()})
+		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups(), Auditing: uc.Auditing()})
 	})
 
 	s.HandleFunc("POST /api/preview", func(w http.ResponseWriter, r *http.Request) {
@@ -129,7 +130,7 @@ func RegisterConsoleHandlers(s *Server, uc *usecase.UIConsoleUseCase) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups()})
+		writeJSON(w, http.StatusOK, consoleState{Diagnostics: uc.Diagnostics(), Backups: uc.Backups(), Auditing: uc.Auditing()})
 	})
 }
 

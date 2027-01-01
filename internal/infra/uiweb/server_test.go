@@ -246,6 +246,14 @@ func TestRealWebAssetsArePresentAndCSPCompatible(t *testing.T) {
 	if strings.Contains(string(js), "http://") || strings.Contains(string(js), "https://") {
 		t.Fatal("app.js references external URLs, breaking offline/self-contained contract")
 	}
+	for _, want := range []string{"audit.done", "auditing", "indeterminate", "audit.diagnostic"} {
+		if !strings.Contains(string(js), want) {
+			t.Fatalf("app.js missing audit progress hook %q", want)
+		}
+	}
+	if !strings.Contains(string(html), `id="bar"`) {
+		t.Fatal("index.html missing #bar progress container")
+	}
 }
 
 func TestServeShutdownReleasesListener(t *testing.T) {

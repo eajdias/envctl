@@ -51,6 +51,16 @@ type DoctorAuditUseCase struct {
 	// checkUpdates enables the opt-in release comparison behind
 	// doctor --check-updates. Off by default: the doctor stays offline.
 	checkUpdates bool
+	// onDiagnostic, when set (web console), receives each diagnostic as soon
+	// as its check finishes so the UI can show live progress instead of
+	// waiting for the whole audit. CLI leaves it nil.
+	onDiagnostic func(entity.Diagnostic)
+}
+
+// SetDiagnosticObserver registers a callback invoked as each check completes.
+// It does not change the returned report; nil clears the observer.
+func (uc *DoctorAuditUseCase) SetDiagnosticObserver(fn func(entity.Diagnostic)) {
+	uc.onDiagnostic = fn
 }
 
 func NewDoctorAuditUseCase(
@@ -142,6 +152,9 @@ func (uc *DoctorAuditUseCase) Execute(ctx context.Context) (*AuditReport, error)
 			// they carry context, not problems.
 			report.Passed++
 			uc.logger.Info("[AUDIT-INFO] [%s] %s: %s", diag.System, diag.Target, diag.Details)
+		}
+		if uc.onDiagnostic != nil {
+			uc.onDiagnostic(diag)
 		}
 	}
 

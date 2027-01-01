@@ -69,16 +69,93 @@ func TestUIConsoleAuditEmitsDiagnosticsAndSuppressesDependents(t *testing.T) {
 		t.Fatalf("Diagnostics() = %+v, want 2 (downstream suppressed)", diags)
 	}
 	events := rep.snapshot()
-	if len(events) != 3 {
-		t.Fatalf("events = %d, want 3 (start + 2 diagnostics)", len(events))
+	if len(events) != 4 {
+		t.Fatalf("events = %d, want 4 (start + 2 diagnostics + done)", len(events))
 	}
 	if events[0].Type != repository.EventAuditStart {
 		t.Fatalf("first event = %q, want %q", events[0].Type, repository.EventAuditStart)
 	}
-	for _, ev := range events[1:] {
+	for _, ev := range events[1:3] {
 		if ev.Type != repository.EventDiagnostic || ev.Diagnostic == nil {
 			t.Fatalf("expected diagnostic event, got %+v", ev)
 		}
+	}
+	if events[3].Type != repository.EventAuditDone || events[3].Outcome != "ok" {
+		t.Fatalf("last event = %+v, want audit.done ok", events[3])
+	}
+	if uc.Auditing() {
+		t.Fatal("Auditing() = true after Audit returned")
+	}
+}
+
+type streamingAudit struct {
+	observer func(entity.Diagnostic)
+	started  chan struct{}
+	release  chan struct{}
+	diag     entity.Diagnostic
+}
+
+func (s *streamingAudit) SetDiagnosticObserver(fn func(entity.Diagnostic)) { s.observer = fn }
+
+func (s *streamingAudit) Execute(ctx context.Context) (*AuditReport, error) {
+	if s.observer != nil {
+		s.observer(s.diag)
+	}
+	close(s.started)
+	<-s.release
+	return &AuditReport{Diagnostics: []entity.Diagnostic{s.diag}, TotalChecks: 1}, nil
+}
+
+func TestUIConsoleAuditStreamsDiagnosticsBeforeExecuteReturns(t *testing.T) {
+	diag := entity.Warn("Shell", "bashrc", "dead shim", "run 'envctl run shell' to remove")
+	audit := &streamingAudit{diag: diag, started: make(chan struct{}), release: make(chan struct{})}
+	rep := &recordingReporter{}
+	uc := NewUIConsoleUseCase(audit, filesystem.NewFileSystemManager(), rep, map[string]func(context.Context) error{
+		"envctl run shell": func(context.Context) error { return nil },
+	})
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := uc.Audit(context.Background())
+		done <- err
+	}()
+	select {
+	case <-audit.started:
+	case <-time.After(time.Second):
+		t.Fatal("audit did not start")
+	}
+
+	if !uc.Auditing() {
+		t.Fatal("Auditing() = false while Execute is still running")
+	}
+	diags := uc.Diagnostics()
+	if len(diags) != 1 || diags[0].Code == "" || diags[0].PrimaryAction != "envctl run shell" {
+		t.Fatalf("live diagnostics = %+v, want 1 normalized diagnostic", diags)
+	}
+	live := rep.snapshot()
+	if len(live) != 2 || live[0].Type != repository.EventAuditStart || live[1].Type != repository.EventDiagnostic {
+		t.Fatalf("live events = %+v, want start + diagnostic before Execute returns", live)
+	}
+
+	close(audit.release)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Audit: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Audit did not return after release")
+	}
+	if uc.Auditing() {
+		t.Fatal("Auditing() = true after Audit returned")
+	}
+	if audit.observer != nil {
+		t.Fatal("diagnostic observer was not cleared after Audit")
+	}
+	final := rep.snapshot()
+	last := final[len(final)-1]
+	if last.Type != repository.EventAuditDone || last.Outcome != "ok" {
+		t.Fatalf("last event = %+v, want audit.done ok", last)
 	}
 }
 

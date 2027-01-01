@@ -10,6 +10,9 @@
   let backups = [];
   let pendingCodes = [];
   let applying = null;
+  let auditing = false;
+  let auditStartedAt = 0;
+  let auditTicker = null;
 
   function appendLog(text, target) {
     const box = $(target || "#log");
@@ -62,6 +65,58 @@
     chip.classList.toggle("armed", armed);
   }
 
+  function counts() {
+    const errors = diagnostics.filter((d) => d.status === "ERROR");
+    const warns = diagnostics.filter((d) => d.status === "WARNING");
+    const manual = diagnostics.filter((d) => d.status === "INFO" || d.status === "WARN_MANUAL");
+    const ok = diagnostics.filter((d) => d.status === "OK");
+    return { errors, warns, manual, ok };
+  }
+
+  function elapsedSeconds() {
+    if (!auditStartedAt) return 0;
+    return Math.max(0, Math.floor((Date.now() - auditStartedAt) / 1000));
+  }
+
+  function metaText() {
+    const c = counts();
+    if (auditing) {
+      let text = "Verificando… " + elapsedSeconds() + "s · " + diagnostics.length + " verificações até agora";
+      if (diagnostics.length) {
+        text += " · " + c.ok.length + " OK · " + c.warns.length + " avisos · " + c.errors.length + " erros";
+      }
+      return text;
+    }
+    if (!diagnostics.length) return "Aguardando o envctl…";
+    return (
+      diagnostics.length +
+      " verificações · " +
+      c.ok.length +
+      " OK · " +
+      c.errors.length +
+      " erros · " +
+      c.warns.length +
+      " avisos · " +
+      c.manual.length +
+      " manuais"
+    );
+  }
+
+  function startAuditTicker() {
+    stopAuditTicker();
+    auditTicker = setInterval(() => {
+      if (!auditing) return;
+      $("#progress-meta").textContent = metaText();
+    }, 500);
+  }
+
+  function stopAuditTicker() {
+    if (auditTicker) {
+      clearInterval(auditTicker);
+      auditTicker = null;
+    }
+  }
+
   function itemHTML(d, actionable) {
     const sev =
       d.status === "ERROR"
@@ -102,45 +157,37 @@
   }
 
   function render() {
-    const errors = diagnostics.filter((d) => d.status === "ERROR");
-    const warns = diagnostics.filter((d) => d.status === "WARNING");
-    const manual = diagnostics.filter((d) => d.status === "INFO" || d.status === "WARN_MANUAL");
-    const ok = diagnostics.filter((d) => d.status === "OK");
-
-    $("#progress-meta").textContent =
-      diagnostics.length +
-      " verificações · " +
-      ok.length +
-      " OK · " +
-      errors.length +
-      " erros · " +
-      warns.length +
-      " avisos · " +
-      manual.length +
-      " manuais";
-
+    const c = counts();
     const title = $("#title");
-    if (!diagnostics.length) {
+
+    $("#bar").classList.toggle("indeterminate", auditing);
+    if (auditing) {
       title.textContent = "Verificando seu ambiente…";
       title.className = "";
-    } else if (errors.length) {
-      title.textContent = errors.length + (errors.length === 1 ? " erro para corrigir primeiro" : " erros para corrigir primeiro");
+      $("#eyebrow").textContent = "Auditoria em andamento";
+      $("#recommend").classList.add("hidden");
+      $("#progress").style.width = "";
+    } else if (!diagnostics.length) {
+      title.textContent = "Aguardando o envctl…";
+      title.className = "";
+    } else if (c.errors.length) {
+      title.textContent = c.errors.length + (c.errors.length === 1 ? " erro para corrigir primeiro" : " erros para corrigir primeiro");
       title.className = "bad";
       $("#recommend").classList.remove("hidden");
       $("#recommend").classList.add("urgent");
       $("#recommend-kicker").textContent = "Prioridade 1 · erros";
       $("#recommend-text").textContent =
-        "Aplicar " + errors.length + " correção(ões) de erro agora. Avisos e itens manuais ficam para depois.";
+        "Aplicar " + c.errors.length + " correção(ões) de erro agora. Avisos e itens manuais ficam para depois.";
       $("#btn-fix-priority").textContent = "Corrigir erros";
       $("#btn-fix-priority").dataset.group = "ERROR";
       $("#eyebrow").textContent = "Auditoria concluída";
-    } else if (warns.length) {
-      title.textContent = warns.length + (warns.length === 1 ? " aviso restante" : " avisos restantes");
+    } else if (c.warns.length) {
+      title.textContent = c.warns.length + (c.warns.length === 1 ? " aviso para revisar" : " avisos para revisar");
       title.className = "";
       $("#recommend").classList.remove("hidden");
       $("#recommend").classList.remove("urgent");
       $("#recommend-kicker").textContent = "Prioridade 2 · avisos";
-      $("#recommend-text").textContent = "Aplicar " + warns.length + " correção(ões) de aviso. Nenhum item manual é tocado.";
+      $("#recommend-text").textContent = "Aplicar " + c.warns.length + " correção(ões) de aviso. Nenhum item manual é tocado.";
       $("#btn-fix-priority").textContent = "Corrigir avisos";
       $("#btn-fix-priority").dataset.group = "WARNING";
       $("#eyebrow").textContent = "Auditoria concluída";
@@ -152,17 +199,20 @@
       setArmed(false);
     }
 
-    $("#errors").innerHTML = errors.map((d) => itemHTML(d, true)).join("");
-    $("#warns").innerHTML = warns.map((d) => itemHTML(d, true)).join("");
-    $("#manual").innerHTML = manual.map((d) => itemHTML(d, false)).join("");
-    toggleSection("#errors-section", errors.length, "#errors-count");
-    toggleSection("#warns-section", warns.length, "#warns-count");
-    toggleSection("#manual-section", manual.length, "#manual-count");
-
-    if (diagnostics.length) {
-      const done = ok.length + errors.length + warns.length + manual.length;
+    $("#progress-meta").textContent = metaText();
+    if (!auditing && diagnostics.length) {
+      const done = c.ok.length + c.errors.length + c.warns.length + c.manual.length;
       $("#progress").style.width = Math.round((done / diagnostics.length) * 100) + "%";
     }
+
+    const actionable = !auditing;
+    $("#errors").innerHTML = c.errors.map((d) => itemHTML(d, actionable)).join("");
+    $("#warns").innerHTML = c.warns.map((d) => itemHTML(d, actionable)).join("");
+    $("#manual").innerHTML = c.manual.map((d) => itemHTML(d, false)).join("");
+    toggleSection("#errors-section", c.errors.length, "#errors-count");
+    toggleSection("#warns-section", c.warns.length, "#warns-count");
+    toggleSection("#manual-section", c.manual.length, "#manual-count");
+
     renderBackups();
   }
 
@@ -180,6 +230,15 @@
   function applyState(data) {
     if (Array.isArray(data.diagnostics)) diagnostics = data.diagnostics;
     if (Array.isArray(data.backups)) backups = data.backups;
+    if (typeof data.auditing === "boolean") {
+      auditing = data.auditing;
+      if (auditing) {
+        if (!auditStartedAt) auditStartedAt = Date.now();
+        startAuditTicker();
+      } else {
+        stopAuditTicker();
+      }
+    }
     render();
   }
 
@@ -195,6 +254,9 @@
     switch (ev.type) {
       case "audit.start":
         diagnostics = [];
+        auditing = true;
+        auditStartedAt = Date.now();
+        startAuditTicker();
         appendLog("audit.start " + (ev.command || ""));
         render();
         break;
@@ -204,6 +266,13 @@
           appendLog("[" + ev.diagnostic.status + "] " + ev.diagnostic.system + " · " + ev.diagnostic.target);
           render();
         }
+        break;
+      case "audit.done":
+        auditing = false;
+        stopAuditTicker();
+        appendLog("auditoria concluída (" + (ev.total || diagnostics.length) + " verificações)");
+        render();
+        loadConsole();
         break;
       case "run.step":
         appendLog("step " + (ev.step || "") + " " + (ev.current || 0) + "/" + (ev.total || 0), "#run-log");

@@ -38,7 +38,14 @@ type UIConsoleUseCase struct {
 	mu            sync.Mutex
 	diagnostics   []entity.Diagnostic
 	backups       []string
+	auditing      bool
 	pendingCancel context.CancelFunc
+}
+
+// diagnosticObserver is optionally implemented by an AuditExecutor that can
+// stream each diagnostic as its check completes (DoctorAuditUseCase does).
+type diagnosticObserver interface {
+	SetDiagnosticObserver(func(entity.Diagnostic))
 }
 
 // NewUIConsoleUseCase wires the audit, filesystem, event reporter and the
@@ -73,31 +80,84 @@ func (uc *UIConsoleUseCase) emit(ev repository.ProgressEvent) {
 	}
 }
 
+// Auditing reports whether an audit is currently running.
+func (uc *UIConsoleUseCase) Auditing() bool {
+	uc.mu.Lock()
+	defer uc.mu.Unlock()
+	return uc.auditing
+}
+
 // Audit runs the read-only audit, suppresses diagnostics whose dependency is
-// present, stores the resulting list and publishes one event per diagnostic.
+// present, stores the resulting list and publishes events. When the executor
+// supports streaming (DoctorAuditUseCase), each diagnostic is emitted and
+// stored as soon as its check finishes so the UI shows live progress.
 func (uc *UIConsoleUseCase) Audit(ctx context.Context) (*AuditReport, error) {
 	uc.emit(repository.ProgressEvent{Type: repository.EventAuditStart, Command: "doctor"})
 	if uc.audit == nil {
 		return nil, errors.New("ui console: audit executor unavailable")
 	}
+	uc.mu.Lock()
+	uc.auditing = true
+	uc.diagnostics = nil
+	uc.mu.Unlock()
+
+	streaming := false
+	var observer diagnosticObserver
+	if obs, ok := uc.audit.(diagnosticObserver); ok {
+		streaming = true
+		observer = obs
+		obs.SetDiagnosticObserver(func(d entity.Diagnostic) {
+			nd := normalizeDiagnostic(d)
+			uc.mu.Lock()
+			uc.diagnostics = append(uc.diagnostics, nd)
+			uc.mu.Unlock()
+			ev := nd
+			uc.emit(repository.ProgressEvent{Type: repository.EventDiagnostic, Diagnostic: &ev})
+		})
+	}
+
 	report, err := uc.audit.Execute(ctx)
+	if streaming {
+		observer.SetDiagnosticObserver(nil)
+	}
 	if err != nil {
+		uc.mu.Lock()
+		uc.auditing = false
+		uc.mu.Unlock()
+		uc.emit(repository.ProgressEvent{Type: repository.EventAuditDone, Command: "doctor", Outcome: "failed", Message: err.Error()})
 		return nil, err
 	}
 	if report == nil {
+		uc.mu.Lock()
+		uc.auditing = false
+		uc.mu.Unlock()
+		uc.emit(repository.ProgressEvent{Type: repository.EventAuditDone, Command: "doctor", Outcome: "failed", Message: "nil report"})
 		return nil, errors.New("ui console: audit returned a nil report")
 	}
+
+	if streaming {
+		uc.mu.Lock()
+		final := entity.SuppressDependents(uc.diagnostics)
+		uc.diagnostics = append([]entity.Diagnostic(nil), final...)
+		uc.auditing = false
+		uc.mu.Unlock()
+		uc.emit(repository.ProgressEvent{Type: repository.EventAuditDone, Command: "doctor", Outcome: "ok", Current: len(final), Total: len(final), Message: "audit complete"})
+		return report, nil
+	}
+
 	diags := entity.SuppressDependents(report.Diagnostics)
 	for i := range diags {
 		diags[i] = normalizeDiagnostic(diags[i])
 	}
 	uc.mu.Lock()
 	uc.diagnostics = append([]entity.Diagnostic(nil), diags...)
+	uc.auditing = false
 	uc.mu.Unlock()
 	for i := range diags {
 		d := diags[i]
 		uc.emit(repository.ProgressEvent{Type: repository.EventDiagnostic, Diagnostic: &d})
 	}
+	uc.emit(repository.ProgressEvent{Type: repository.EventAuditDone, Command: "doctor", Outcome: "ok", Current: len(diags), Total: len(diags), Message: "audit complete"})
 	return report, nil
 }
 

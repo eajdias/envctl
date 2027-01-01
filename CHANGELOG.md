@@ -18,7 +18,9 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - **UI local (`envctl <comando> --ui`, ADR 0013):** o binário agora embute um
   console web em `configs/web/` (`//go:embed all:configs`, segue
   `CGO_ENABLED=0` e offline). `doctor --ui` abre a auditoria em modo inspeção
-  (read-only) com erros antes de avisos, diffs, check-mode com os comandos
+  (read-only) com **progresso ao vivo durante o audit** (cada check aparece via
+  SSE conforme termina, com barra indeterminada e tempo decorrido; `audit.done`
+  encerra a fase), erros antes de avisos, diffs, check-mode com os comandos
   exatos, janela de undo de 3 s antes de escrever, e lista de backups `.bak.*`
   restauráveis; `run <perfil|subsistema> --ui` transmite eventos SSE
   (`run.step`, `run.outcome` changed/skipped/failed, `run.done`). Sem `--ui`

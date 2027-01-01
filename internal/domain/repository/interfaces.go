@@ -35,6 +35,7 @@ type EventType string
 const (
 	EventAuditStart EventType = "audit.start"
 	EventDiagnostic EventType = "audit.diagnostic"
+	EventAuditDone  EventType = "audit.done"
 	EventStep       EventType = "run.step"
 	EventOutcome    EventType = "run.outcome" // ok | changed | skipped | failed
 	EventBackup     EventType = "run.backup"

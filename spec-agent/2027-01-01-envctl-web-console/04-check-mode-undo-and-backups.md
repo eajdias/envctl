@@ -20,7 +20,8 @@ type UIConsoleUseCase struct { /* executor de auditoria + repairs map[code]func 
 func NewUIConsoleUseCase(audit AuditExecutor, fs *filesystem.FileSystemManager,
     reporter repository.ProgressReporter, repairs map[string]func(context.Context) error) *UIConsoleUseCase
 
-func (uc *UIConsoleUseCase) Audit(ctx context.Context) (*AuditReport, error) // EventAuditStart + EventDiagnostic (SuppressDependents); read-only
+func (uc *UIConsoleUseCase) Audit(ctx context.Context) (*AuditReport, error) // EventAuditStart + EventDiagnostic (stream ao vivo via SetDiagnosticObserver quando o executor suporta; fallback after Execute) + EventAuditDone; SuppressDependents no final; read-only
+func (uc *UIConsoleUseCase) Auditing() bool                                    // exposto em GET /api/console como campo "auditing"
 func (uc *UIConsoleUseCase) Diagnostics() []entity.Diagnostic                 // cópia do último audit
 func (uc *UIConsoleUseCase) PreviewCommands(codes []string) []string          // "$ envctl run ..." dedup; ignora manual/desconhecido
 func (uc *UIConsoleUseCase) Apply(ctx context.Context, codes []string, undoWindow time.Duration) ([]repository.ProgressEvent, error)

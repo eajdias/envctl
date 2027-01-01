@@ -11,6 +11,7 @@ func TestEventTypeWireNamesAreStable(t *testing.T) {
 	want := map[EventType]string{
 		EventAuditStart: "audit.start",
 		EventDiagnostic: "audit.diagnostic",
+		EventAuditDone:  "audit.done",
 		EventStep:       "run.step",
 		EventOutcome:    "run.outcome",
 		EventBackup:     "run.backup",
