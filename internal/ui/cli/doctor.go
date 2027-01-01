@@ -3,11 +3,14 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
+	"time"
 
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 
 	"github.com/eajdias/envctl/internal/domain/entity"
+	"github.com/eajdias/envctl/internal/infra/uiweb"
 	"github.com/eajdias/envctl/internal/usecase"
 )
 
@@ -70,20 +73,40 @@ func newDoctorCmd() *cobra.Command {
 	var autoFix bool
 	var showDiff bool
 	var checkUpdates bool
+	var showLast bool
 
 	cmd := &cobra.Command{
 		Use:   "doctor",
-		Short: "Audit and verify the health of your Windows 11 / Ubuntu Linux / OpenCode + CommandCode environment",
-		Long:  `Performs comprehensive diagnostic checks across packages, configs, git, env vars, and skills. Use --fix to automatically remediate any issues.`,
+		Short: "Audit and verify the health of your Windows 11 / Ubuntu Linux / OpenCode environment",
+		Long:  `Performs comprehensive diagnostic checks across packages, configs, git, env vars, and skills. Read-only by default; every completed audit is saved under ~/.envctl/audits/ (consult with --last). Use --fix to automatically remediate any issues.`,
 		Run: func(cmd *cobra.Command, args []string) {
+			if showLast {
+				PrintBanner()
+				pterm.DefaultHeader.WithFullWidth().Println("Last Saved Environment Audit")
+				snap, err := usecase.LoadLatestAuditSnapshot(auditHistoryDir())
+				if err != nil {
+					pterm.Error.Println(err)
+					return
+				}
+				pterm.Info.Printf("Saved at %s (envctl %s)\n", snap.GeneratedAt.Local().Format(time.RFC3339), snap.EnvctlVersion)
+				renderReport(snap.Report)
+				renderDiffs(snap.Report)
+				return
+			}
+			appCtx.DoctorAuditUC.SetShowDiff(showDiff)
+			appCtx.DoctorAuditUC.SetCheckUpdates(checkUpdates)
+			if enabled, noOpen := uiRequested(uiFlag, uiNoOpen, os.Getenv, uiweb.Headless()); enabled {
+				if err := runDoctorWithUI(cmd.Context(), defaultUIRuntime(), noOpen); err != nil {
+					pterm.Error.Printf("%v\n", err)
+				}
+				return
+			}
 			PrintBanner()
 			pterm.DefaultHeader.WithFullWidth().Println("Running Environment Health Diagnostics (Doctor)")
 
 			spinner, _ := pterm.DefaultSpinner.Start("Auditing environment components...")
 			ctx := context.Background()
 
-			appCtx.DoctorAuditUC.SetShowDiff(showDiff)
-			appCtx.DoctorAuditUC.SetCheckUpdates(checkUpdates)
 			report, err := appCtx.DoctorAuditUC.Execute(ctx)
 			if err != nil {
 				spinner.Fail(fmt.Sprintf("Audit execution failed: %v", err))
@@ -93,6 +116,7 @@ func newDoctorCmd() *cobra.Command {
 
 			renderReport(report)
 			renderDiffs(report)
+			announceSnapshot()
 
 			if autoFix && (report.Errors > 0 || report.Warnings > 0) {
 				pterm.Println()
@@ -111,7 +135,7 @@ func newDoctorCmd() *cobra.Command {
 				runShellProvisioning()
 
 				// 4. Skills
-				PrintSection("4/4 Remediating Agent Skills (OpenCode + CommandCode)")
+				PrintSection("4/4 Remediating Agent Skills (OpenCode)")
 				runSkillsProvisioning()
 
 				pterm.Println()
@@ -121,6 +145,7 @@ func newDoctorCmd() *cobra.Command {
 				if err == nil {
 					renderReport(newReport)
 					renderDiffs(newReport)
+					announceSnapshot()
 				}
 			}
 		},
@@ -129,7 +154,18 @@ func newDoctorCmd() *cobra.Command {
 	cmd.Flags().BoolVarP(&autoFix, "fix", "f", false, "Automatically apply fixes for any detected warnings or errors")
 	cmd.Flags().BoolVar(&showDiff, "diff", false, "Show template-vs-live previews for divergent overwrite config files (read-only)")
 	cmd.Flags().BoolVar(&checkUpdates, "check-updates", false, "Compare the running binary against the latest published release (one network call)")
+	cmd.Flags().BoolVar(&showLast, "last", false, "Show the last saved audit snapshot (~/.envctl/audits/latest.json) without re-auditing")
 	return cmd
+}
+
+// announceSnapshot prints where the completed audit snapshot was persisted.
+func announceSnapshot() {
+	if appCtx == nil || appCtx.DoctorAuditUC == nil {
+		return
+	}
+	if path := appCtx.DoctorAuditUC.LastSnapshotPath(); path != "" {
+		pterm.Info.Printf("Audit snapshot saved to: %s\n", path)
+	}
 }
 
 // renderDiffs prints template-vs-live previews collected by the audit when

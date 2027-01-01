@@ -15,8 +15,8 @@ const maxConfigDiffLines = 60
 // FileDiff carries a preview of template-vs-live for one divergent config
 // file. It is populated only when the doctor runs with diff preview enabled.
 type FileDiff struct {
-	Target  string
-	Unified string
+	Target  string `json:"target"`
+	Unified string `json:"unified"`
 }
 
 // unifiedConfigDiff renders a compact -/+ diff of template (src) vs live

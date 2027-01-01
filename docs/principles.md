@@ -18,7 +18,7 @@ Este documento estabelece as diretrizes fundamentais que guiam o desenvolvimento
 - A camada de **Infraestrutura** lida com a realidade suja do sistema operacional (subshells, pipes, registry, códigos de saída de processos, gerenciamento de pacotes por OS).
 
 ### C. Self-Contained Binary (`//go:embed`)
-- O binário compilado (`envctl` / `envctl.exe`) carrega todos os manifestos declarativos, templates de configuração e as 12 skills em tempo de compilação.
+- O binário compilado (`envctl` / `envctl.exe`) carrega todos os manifestos declarativos, templates de configuração e as 10 skills em tempo de compilação.
 - Permite execução offline ou via pendrive sem requisições HTTP adicionais para baixar assets de configuração.
 
 ---
@@ -36,10 +36,10 @@ Este documento estabelece as diretrizes fundamentais que guiam o desenvolvimento
    - Git: Otimizações globais (`core.fscache`, `core.preloadindex`, `core.longpaths`, `core.autocrlf input`, `delta`).
    - Terminal: Implantação de `.bashrc`, `.bash_profile` e `settings.json` do terminal com backup atômico.
 4. **Toolchains:**
-   - mise: runtimes (Node.js etc.) e ferramentas via backend npm (`npm:<pkg>`).
+   - Node/npm: Node do SO (winget/tarball oficial/pacman) + globals npm `latest`; mise só para pinagem por projeto (`.mise.toml`), nunca global.
    - Python: `uv` (ferramentas), `ruff`, `pyright` (type checker).
-5. **Ecossistema OpenCode & CommandCode com 12 skills:**
+5. **Ecossistema OpenCode com 10 skills:**
    - Implantação de `opencode.json`, `package.json` e `AGENTS.md`.
-   - Extração das 12 skills do OpenCode/CommandCode para `~/.config/opencode/skills` e `~/.commandcode/skills`.
+   - Extração das 10 skills do OpenCode para `~/.config/opencode/skills`.
 6. **Verificação, Diagnóstico e Relatório:**
    - Auditoria completa via `envctl doctor` com checagens diagnósticas de todo o ecossistema e opção de auto-remediação (`--fix`).

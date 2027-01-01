@@ -108,6 +108,19 @@ func (m *ManifestRepository) LoadExtrasPackages() ([]entity.Package, error) {
 	return manifest.Packages, nil
 }
 
+type servicesManifest struct {
+	Services []entity.ServiceSpec `yaml:"services"`
+}
+
+// LoadServiceSpecs reads the headless services manifest (notebook stack).
+func (m *ManifestRepository) LoadServiceSpecs() ([]entity.ServiceSpec, error) {
+	manifest, err := loadManifestFile(m, "services.yaml", func() *servicesManifest { return &servicesManifest{} })
+	if err != nil {
+		return nil, err
+	}
+	return manifest.Services, nil
+}
+
 type shellManifest struct {
 	EnvVars     []entity.EnvironmentVar `yaml:"environment_variables"`
 	ConfigFiles []entity.ConfigFile     `yaml:"config_files"`

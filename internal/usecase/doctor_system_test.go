@@ -105,7 +105,7 @@ func TestAuditSkillsContentParity(t *testing.T) {
 		dir := t.TempDir()
 		deploy(t, dir)
 		diags := collectDiags(func(add func(entity.Diagnostic)) {
-			newUC().auditSkillsContentParity("Skills", dir, add)
+			newUC().auditSkillsContentParity(dir, add)
 		})
 		if len(diags) != 1 || diags[0].Category != entity.DiagOK {
 			t.Fatalf("diags = %+v, want one OK", diags)
@@ -119,7 +119,7 @@ func TestAuditSkillsContentParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		diags := collectDiags(func(add func(entity.Diagnostic)) {
-			newUC().auditSkillsContentParity("Skills", dir, add)
+			newUC().auditSkillsContentParity(dir, add)
 		})
 		if len(diags) != 1 || diags[0].Category != entity.DiagWarning {
 			t.Fatalf("diags = %+v, want one WARNING", diags)
@@ -135,7 +135,7 @@ func TestAuditSkillsContentParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		diags := collectDiags(func(add func(entity.Diagnostic)) {
-			newUC().auditSkillsContentParity("Skills", dir, add)
+			newUC().auditSkillsContentParity(dir, add)
 		})
 		if len(diags) != 1 || diags[0].Category != entity.DiagWarning {
 			t.Fatalf("diags = %+v, want one WARNING", diags)
@@ -144,7 +144,7 @@ func TestAuditSkillsContentParity(t *testing.T) {
 
 	t.Run("missing dir is silent", func(t *testing.T) {
 		diags := collectDiags(func(add func(entity.Diagnostic)) {
-			newUC().auditSkillsContentParity("Skills", filepath.Join(t.TempDir(), "nope"), add)
+			newUC().auditSkillsContentParity(filepath.Join(t.TempDir(), "nope"), add)
 		})
 		if len(diags) != 0 {
 			t.Fatalf("diags = %+v, want silence (tree check owns it)", diags)
@@ -160,7 +160,7 @@ func TestAuditSkillsContentParity(t *testing.T) {
 			}
 		}
 		diags := collectDiags(func(add func(entity.Diagnostic)) {
-			newUC().auditSkillsContentParity("Skills", dir, add)
+			newUC().auditSkillsContentParity(dir, add)
 		})
 		if len(diags) != 1 || diags[0].Category != entity.DiagOK {
 			t.Fatalf("diags = %+v, want one OK", diags)

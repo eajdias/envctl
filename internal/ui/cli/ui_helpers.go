@@ -36,7 +36,7 @@ func PrintSecretGuidance() {
 			"   Copy your VPS private keys (.pem / id_rsa) into: "+pterm.Cyan("~/Documents/SSH-keys/"),
 			"   (Permissions were automatically restricted to your Windows User ACLs)",
 			pterm.Bold.Sprint("2. SSH Manager & Known Hosts:"),
-			"   Configurations located in: "+pterm.Cyan("~/.ssh-manager/")+" and "+pterm.Cyan("~/.ssh/"),
+			"   Configurations located in: "+pterm.Cyan("~/.ssh/"),
 		),
 	)
 }

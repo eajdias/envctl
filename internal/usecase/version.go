@@ -6,7 +6,7 @@
 // installSource), latest-resolution (npmLatest, uvToolVersionOf, goLatestOf,
 // latestFromJSON) and policy (openCodeWithinMajorUpdateNeeded,
 // versionMajorAtLeast, printableVersion). Provider bootstrap helpers
-// (defaultLatestProviderVersion, isProviderRuntime, archiveShadowedUserCopies)
+// (defaultLatestProviderVersion, archiveShadowedUserCopies)
 // live in provision_providers.go and fzf helpers (fzfSupportsWalker,
 // fzfHasWalker) in provision_bootstrap.go, next to their only callers.
 package usecase

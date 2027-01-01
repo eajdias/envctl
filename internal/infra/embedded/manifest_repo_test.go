@@ -67,7 +67,7 @@ func TestLoadManifestsFromDiskOrEmbed(t *testing.T) {
 		t.Errorf("expected skills to be non-empty")
 	}
 
-	const expectedSkills = 12
+	const expectedSkills = 10
 	if len(skills) != expectedSkills {
 		t.Errorf("expected exactly %d skills in manifest, got %d", expectedSkills, len(skills))
 	}
@@ -103,22 +103,14 @@ func TestLoadManifestsFromDiskOrEmbed(t *testing.T) {
 		t.Errorf("expected exactly %d embedded skill directories, got %d", expectedSkills, len(shipped))
 	}
 
-	// Verify Google Chrome is present and Brave Nightly is absent
-	chromeFound := false
-	braveFound := false
+	// Removed desktop apps must stay out of the manifest: Google Chrome and
+	// Windows Cursor were dropped from provisioning (2027-01-01), and Brave
+	// Nightly was never part of it.
 	for _, p := range pkgs {
-		if p.ID == "Google.Chrome" {
-			chromeFound = true
+		switch p.ID {
+		case "Google.Chrome", "Anysphere.Cursor", "Brave.Brave.Nightly":
+			t.Errorf("%s must NOT be in packages manifest", p.ID)
 		}
-		if p.ID == "Brave.Brave.Nightly" {
-			braveFound = true
-		}
-	}
-	if !chromeFound {
-		t.Errorf("expected Google.Chrome to be in packages manifest")
-	}
-	if braveFound {
-		t.Errorf("expected Brave.Brave.Nightly to NOT be in packages manifest")
 	}
 
 	// Verify BRAVE_NIGHTLY_PATH is absent from env vars
@@ -146,7 +138,7 @@ func TestLoadManifestsFromDiskOrEmbed(t *testing.T) {
 		t.Fatalf("failed to load debloat manifest: %v", err)
 	}
 
-	const expectedDebloat = 99
+	const expectedDebloat = 100
 	if len(debloat) != expectedDebloat {
 		t.Errorf("expected exactly %d debloat tweaks, got %d", expectedDebloat, len(debloat))
 	}
@@ -255,8 +247,10 @@ func TestLoadManifestsFromDiskOrEmbed(t *testing.T) {
 //     cachyos-ananicy-rules. Without it the guide references a missing binary.
 //   - cachyos-ananicy-rules owns /etc/ananicy.d/*; the ananicy-cpp daemon ships
 //     without a single rule, so `systemctl is-active` passes on a rulesless host.
-//   - retroarch-assets-ozone/xmb are the RetroArch menu assets.
 //   - protontricks is the per-game Proton/Wine tuning tool.
+//
+// RetroArch menu assets (ozone/xmb) were removed 30/11/2026: the managed
+// workstation runs RetroArch without them (default menu).
 //
 // Declared deliberately as the child, not cachyos-gaming-meta: that meta pulls
 // 23 dependencies for one accessory binary and four of them are already
@@ -265,8 +259,6 @@ var gamingParityPackages = []string{
 	"cachyos-settings",
 	"cachyos-ananicy-rules",
 	"protontricks",
-	"retroarch-assets-ozone",
-	"retroarch-assets-xmb",
 }
 
 func TestGamingManifestDeclaresRuntimeParity(t *testing.T) {

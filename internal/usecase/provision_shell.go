@@ -83,7 +83,7 @@ type ProvisionShellResult struct {
 // categoryAllowed reports whether an entry belongs to one of the requested
 // agent subsystems. An empty filter provisions everything (machine-level
 // entries included, which is what `envctl run shell`/`run all` do); a filter
-// limits the run to the listed categories, so `envctl commandcode` never
+// limits the run to the listed categories, so `envctl opencode` never
 // touches opencode files and vice versa.
 func categoryAllowed(category string, filter []string) bool {
 	if len(filter) == 0 {
@@ -98,7 +98,7 @@ func categoryAllowed(category string, filter []string) bool {
 }
 
 // Execute provisions the shell, environment and config layers. Pass category
-// filters ("opencode", "commandcode") to restrict the run to one agent.
+// the "opencode" filter to restrict the run to the agent.
 func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...string) (*ProvisionShellResult, error) {
 	uc.logger.Info("Starting shell, environment, git, and configs provisioning (categories: %v)", categories)
 
@@ -123,8 +123,28 @@ func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...stri
 				uc.logger.LogIdempotency("Environment", "PATH", false, "~/.local/bin prepended to user PATH")
 			}
 		}
-		// Mise shims must precede ~/.local/bin (ToolchainDirs order): legacy
-		// npm-prefix copies archived by the sweep stay shadowed otherwise.
+		// On Windows, npm globals of the system Node live in %APPDATA%\npm
+		// (the default prefix, which survives Node updates). Guarantee it on
+		// the user PATH instead of depending on the Node installer having
+		// added it; the mise shims prepend below still wins inside projects
+		// that pin their own tools.
+		if runtime.GOOS == "windows" {
+			npmGlobalDir := ""
+			if appData := os.Getenv("APPDATA"); appData != "" {
+				npmGlobalDir = filepath.Join(appData, "npm")
+			} else if home, err := os.UserHomeDir(); err == nil && home != "" {
+				npmGlobalDir = filepath.Join(home, "AppData", "Roaming", "npm")
+			}
+			if npmGlobalDir != "" {
+				if changed, err := uc.envManager.EnsurePathEntry(ctx, npmGlobalDir); err != nil {
+					uc.logger.Warn("Failed to ensure %s on PATH: %v", npmGlobalDir, err)
+				} else if changed {
+					uc.logger.LogIdempotency("Environment", "PATH", false, "npm global dir prepended to user PATH")
+				}
+			}
+		}
+		// Mise shims must precede ~/.local/bin (ToolchainDirs order) so
+		// per-project tool pins win over user-local helpers.
 		// EnsurePathEntry prepends, and this runs after the block above.
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			if shimDir := executil.MiseShimDir(home); shimDir != "" {
@@ -161,15 +181,14 @@ func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...stri
 	if dirsErr != nil || len(dirs) == 0 {
 		dirs = []entity.RestrictedDir{
 			{Path: "~/Documents/SSH-keys", StrictACL: true, Description: "Restricted directory for VPS and server SSH private keys"},
-			{Path: "~/.ssh-manager", StrictACL: true, Description: "Restricted directory for SSH Manager state and configs"},
 			{Path: "~/.ssh", StrictACL: true, Description: "Standard user SSH configuration directory"},
 			{Path: "~/.config/opencode/skills", Description: "OpenCode agent skills directory"},
 			{Path: "~/projetos/git-privado", Description: "Directory for private git projects"},
 			{Path: "~/projetos/git-publico", Description: "Directory for public open-source git projects"},
 		}
 		if runtime.GOOS == "windows" {
-			dirs[4].Path = "C:/projetos/git-privado"
-			dirs[5].Path = "C:/projetos/git-publico"
+			dirs[3].Path = "C:/projetos/git-privado"
+			dirs[4].Path = "C:/projetos/git-publico"
 		}
 	}
 
@@ -261,16 +280,6 @@ func (uc *ProvisionShellUseCase) Execute(ctx context.Context, categories ...stri
 		// the Windows entry injects "shell": "pwsh" at deploy time.
 		if cf.ID == "opencode_config" {
 			content = withWindowsShellOverlay(content)
-		}
-
-		// mise-shim overlay for MCP server commands (opencode + commandcode):
-		// bare launcher fragments become absolute shim paths so agent child
-		// processes resolve without depending on the spawning process's PATH
-		// age (a stale background service env breaks bare mise shims even when
-		// the doctor PATH check is green). Shared with the doctor drift
-		// comparison via deployedMCPConfig — never duplicate the transform.
-		if cf.ID == "opencode_config" || cf.ID == "opencode_config_linux" || cf.ID == "commandcode_mcp" {
-			content = deployedMCPConfig(content, cf.ID)
 		}
 
 		// OS overlay for the single ssh-config base: the template carries no

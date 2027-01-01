@@ -157,7 +157,7 @@ async function main() {
     if (Date.now() >= deadline) {
       process.stderr.write(
         `pw: timed out after ${timeoutSec}s waiting for session (last list: ${JSON.stringify(list.trim().slice(0, 200))}). ` +
-          `Run 'pw kill-all' to reap, or use the chrome-devtools MCP instead.\n`,
+          `Run 'pw kill-all' to reap stale sessions.\n`,
       );
       try {
         cliSync(['kill-all']);

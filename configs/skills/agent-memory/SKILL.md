@@ -18,31 +18,17 @@ nunca repetir erros e sempre aplicar preferências que já funcionaram.
 
 ## Localização
 
-O par de arquivos depende do agente em uso — siga a coluna do seu:
+| Escopo | Arquivos |
+|---|---|
+| Global | `~/.config/opencode/memory/lessons.md` + `patterns.md` |
+| Projeto | `.opencode/memory/lessons.md` + `patterns.md` |
 
-| Escopo | OpenCode | CommandCode |
-|---|---|---|
-| Global | `~/.config/opencode/memory/lessons.md` + `patterns.md` | `~/.commandcode/AGENTS.md` (memória user-tier — o CommandCode não tem memory-dir) |
-| Projeto | `.opencode/memory/lessons.md` + `patterns.md` | `AGENTS.md` na raiz do projeto (ou `.commandcode/AGENTS.md`) |
-
-No CommandCode os mesmos conteúdos vivem como seções `## Erros / Lições` e
-`## Padrões / Preferências` dentro do arquivo de memória do tier correspondente —
-crie os arquivos `lessons.md`/`patterns.md` apenas quando estiver no OpenCode.
 Se o arquivo de projeto não existir, crie-o com o template da seção "Formato".
-
-> **CommandCode `AGENTS.md` é merge-managed.** O arquivo global/projeto do
-> CommandCode é provisionado pelo envctl com dois blocos delimitados por
-> comentários HTML: `<!-- envctl:managed:start/end -->` (conteúdo do template,
-> sobrescrito a cada `run shell`/`run all`) e `<!-- envctl:user:start/end -->`
-> (conteúdo local, preservado byte a byte). Grave lições/patterns **apenas**
-> dentro do bloco `user` — nunca edite o bloco `managed`, que o próximo run
-> sobrescreve. Um arquivo legado sem marcadores é preservado inteiro como bloco
-> `user` na primeira migração.
 
 ## Fluxo obrigatório (LOAD → ACT → SAVE → REFLECT)
 
 ### 1. LOAD — OBRIGATÓRIO no início de QUALQUER tarefa
-**Antes de explorar código, escrever ou executar qualquer coisa**, CARREGUE esta skill (CommandCode: `/agent-memory` ou a tool `activate_skill`; OpenCode: tool `skill` com `name: agent-memory`) e LEIA, na ordem projeto → global, os arquivos da sua coluna na tabela acima (lições e patterns de cada escopo).
+**Antes de explorar código, escrever ou executar qualquer coisa**, CARREGUE esta skill (tool `skill` com `name: agent-memory`) e LEIA, na ordem projeto → global, `lessons.md`/`patterns.md` de cada escopo.
 
 Isto vale para **todos os agentes e subagentes** (task/agent, explore, general, etc.). Trate cada lição como **restrição ativa** da tarefa. Se um erro registrado estiver prestes a se repetir, PARE e refaça conforme a lição.
 
@@ -85,7 +71,7 @@ vez de duplicar** (renove a data).
 
 ## Regras
 
-- **Obrigatório por padrão**: esta skill é carregada no início de TODA tarefa (a memória global do agente reforça). Se por qualquer motivo não foi carregada, carregue imediatamente (`/agent-memory` no CommandCode, tool `skill` no OpenCode) antes de prosseguir.
+- **Obrigatório por padrão**: esta skill é carregada no início de TODA tarefa (a memória global do agente reforça). Se por qualquer motivo não foi carregada, carregue imediatamente (tool `skill` com `name: agent-memory`) antes de prosseguir.
 - NUNCA apague lições sem motivo claro (poda apenas no REFLECT).
 - Não grave segredos/credenciais na memória — só referências genéricas.
 - Memória global é **individual por máquina** — nunca versionar/sincronizar para repositórios.

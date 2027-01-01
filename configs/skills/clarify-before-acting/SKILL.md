@@ -22,11 +22,11 @@ Some os pontos do que **falta**:
 
 | Sinal | Pontos |
 |---|---|
-| Sem arquivo ou pasta citado | 30 |
-| "arruma isso", "melhora", "faz aí" | 25 |
-| Pronome sem referente ("isso", "aquilo") | 20 |
+| Sem arquivo ou pasta citado | 25 |
+| "arruma isso", "melhora", "faz aí" | 20 |
+| Pronome sem referente ("isso", "aquilo") | 15 |
 | Mais de uma interpretação plausível | 20 |
-| Critério de pronto indefinido | 15 |
+| Critério de pronto indefinido | 10 |
 | Requisito contraditório | 10 |
 
 - **0–30**: execute. Não pergunte por formalidade.
@@ -60,7 +60,7 @@ isso **é** o achado — não um bloqueio para fingir certeza.
 ## 4. O que NÃO é motivo para perguntar
 
 - O que você descobre em segundos lendo o código (`git log`, `rg`, `docs/`).
-- Preferência que já está na memória ou no `AGENTS.md`.
+- Preferência que já está na memória do agente.
 - Escolha técnica reversível e sem custo: decida, registre a decisão e siga.
 
 ## Verificação

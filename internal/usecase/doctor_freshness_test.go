@@ -41,6 +41,29 @@ func TestAuditEnvctlFreshnessInfoForDevOutsideCheckout(t *testing.T) {
 	}
 }
 
+// A dev build inside a checkout (go run from source) has no version
+// contract to compare: INFO context, never the stale-binary WARN.
+func TestAuditEnvctlFreshnessInfoForDevInsideCheckout(t *testing.T) {
+	old := repoRootFinder
+	t.Cleanup(func() { repoRootFinder = old })
+	repoRootFinder = func() (string, error) { return t.TempDir(), nil }
+
+	uc := &DoctorAuditUseCase{
+		envctlVersion: "dev",
+		gitDescribe: func(_ context.Context, _ string) (string, error) {
+			return "v9.9.9-3-gdeadbee", nil
+		},
+	}
+	diags := collectFreshnessDiags(uc)
+	if len(diags) != 1 {
+		t.Fatalf("want exactly the dev INFO, got %+v", diags)
+	}
+	d := diags[0]
+	if d.Category != entity.DiagInfo || d.System != "Envctl" || d.Target != "Binary freshness" {
+		t.Errorf("unexpected diagnostic: %+v", d)
+	}
+}
+
 // The same silence, but for a versioned binary: without a checkout there is
 // nothing to judge, and without --check-updates there is no release lookup.
 func TestAuditEnvctlFreshnessSilentForReleaseOutsideCheckout(t *testing.T) {

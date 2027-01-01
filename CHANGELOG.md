@@ -13,8 +13,183 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.4.0](https://github.com/eajdias/envctl/compare/v2.3.0...v2.4.0) (2027-01-01)
+
 ### Added
 
+- **Snapshot persistente da auditoria + `doctor --last`:** toda auditoria
+  concluída (CLI, UI ou `--fix`) grava
+  `~/.envctl/audits/audit-YYYYMMDD-HHMMSS.json` e atualiza `latest.json` com
+  schema versionado (`schema`, `generated_at`, `envctl_version`, `report` com
+  diagnósticos e `diffs` do `--diff`); `envctl doctor --last` reexibe o último
+  snapshot sem re-auditar. Histórico fica disponível para consultas futuras;
+  falha de escrita é WARN de log e não derruba a auditoria. ADR 0014.
+
+### Changed
+
+- **Breaking (Day-0 somente leitura, ADR 0014):** `irm .../bootstrap.ps1 | iex`
+  e `curl .../bootstrap.sh | bash` sem argumentos agora **instalam o envctl,
+  rodam `doctor --diff` read-only, salvam o snapshot em `~/.envctl/audits/` e
+  abrem a UI em modo inspeção em desktop**; **não executam mais `run all`**
+  automaticamente. Provisionar passou a ser explícito: pela UI (check-mode +
+  undo) ou por `envctl run ...` / bootstrap com `-Command run`/`run ...`
+  (Linux). `-NoUI`/`--no-ui`, `-UINoOpen`/`--ui-no-open`, `-DryRun` (só em
+  `run`) preservados; em headless o bootstrap roda o texto read-only e encerra.
+
+## [2.3.0](https://github.com/eajdias/envctl/compare/v2.2.0...v2.3.0) (2027-01-01)
+
+### Added
+
+- **UI local (`envctl <comando> --ui`, ADR 0013):** o binário agora embute um
+  console web em `configs/web/` (`//go:embed all:configs`, segue
+  `CGO_ENABLED=0` e offline). `doctor --ui` abre a auditoria em modo inspeção
+  (read-only) com **progresso ao vivo durante o audit** (cada check aparece via
+  SSE conforme termina, com barra indeterminada e tempo decorrido; `audit.done`
+  encerra a fase), erros antes de avisos, diffs, check-mode com os comandos
+  exatos, janela de undo de 3 s antes de escrever, e lista de backups `.bak.*`
+  restauráveis; `run <perfil|subsistema> --ui` transmite eventos SSE
+  (`run.step`, `run.outcome` changed/skipped/failed, `run.done`). Sem `--ui`
+  (ou `ENVCTL_UI=auto|on|off`) o CLI continua byte-idêntico.
+- **Segurança do servidor local:** bind literal `127.0.0.1`, porta efêmera,
+  validação de `Host`/`Origin`/`Sec-Fetch-Site`, código one-time de 256 bits
+  (5 min) → cookies `HttpOnly`/`SameSite=Strict` por porta + header
+  `X-Envctl-CSRF` em mutações, CSP `default-src 'none'`, sessão apenas em
+  memória; em headless/SSH imprime `ssh -L <porta>:127.0.0.1:<porta> <host>` +
+  link one-time em vez de falhar.
+- **Day-0 com UI automática:** `bootstrap.ps1`/`bootstrap.sh` detectam sessão
+  gráfica interativa e passam `--ui` ao envctl (opt-out `-NoUI`/`--no-ui`;
+  `-UI`/`--ui` forçam; `-UINoOpen`/`--ui-no-open` só imprimem o link). Usuário
+  novo roda o one-liner do GitHub e já vê a UI sem clonar nem baixar nada à mão.
+- **`entity.Diagnostic` estruturado:** campos opcionais `code`, `depends_on` e
+  `primary_action` + `SuppressDependents`; `repository.ProgressReporter` e
+  `ProgressEvent` como contrato de progresso; diagnósticos legados têm `Code`
+  derivado e `PrimaryAction` extraído de `FixHint` simples (`envctl run <sub>`).
+
+### Changed
+
+- **Provisioning enxuto (2027-01-01):** `Anysphere.Cursor` (Windows; o
+  `cursor-bin` do Arch permanece) e `Google.Chrome` saíram de
+  `manifests/packages.yaml`; o check `Browser / Google Chrome` do `doctor` foi
+  removido (o MCP `chrome-devtools` não é mais usado — navegação pontual via
+  ferramentas nativas do OpenCode; automação determinística segue com `pw` +
+  Playwright Chromium, cujo check próprio continua).
+- **Windows: Node latest via winget + globals npm fora do mise (ADR 0011):**
+  o Node global passa a ser `OpenJS.NodeJS` (canal latest, sem LTS pinado) e
+  o Python sobe para o minor mais novo do winget (`Python.Python.3.15`).
+  pnpm, `@playwright/cli`, typescript, prettier e `@taplo/cli` viram o novo
+  tipo `npm` (`npm install -g`, prefixo default `%APPDATA%\npm`), renovados
+  em `@latest` pelo `envctl update` (grupo `npm`). Atualizar o Node não apaga
+  mais os pacotes globais, que antes moravam no prefixo da versão do mise.
+- **mise só por projeto, em todo OS (ADR 0011 + 0012):** a Fase 0 não roda
+  mais `mise use -g` de Node em plataforma nenhuma. No Linux, Node e Go
+  globais passam a ser tarball oficial **latest** (`~/.local` e
+  `~/.local/go`, no bootstrap e na Fase 0) e os globals viram `type: npm`
+  também no Debian/Ubuntu.
+- **`envctl update --only winget`:** opt-in para manter a camada latest do
+  Windows — upgrade dos pacotes winget declarados no manifesto, um `--id` por
+  vez (nunca `--all`); o update default continua sem tocar gerenciador de SO.
+- **Primeiro uso:** `--dry-run` nos perfis (`run all/windows/vps/cachyos`) e
+  nos subcomandos de pacotes/extras (steps de escrita sem preview são listados
+  e pulados); debloat do perfil Windows vira opt-in (`--with-debloat`);
+  subcomando de pacotes sem nada aplicável ao OS avisa em vez de "0 pacotes"
+  seco; fechamento de perfil orienta terminal novo e restart do OpenCode.
+- **PATH pós-winget vale na mesma execução:** `RefreshWindowsPath` recarrega
+  o PATH do processo do registry após installs via winget, e `run shell`
+  garante `%APPDATA%\npm` no PATH do usuário (auditado pelo doctor).
+
+### Removed
+
+- **Código morto dos providers:** o campo `npmPkg` (sempre vazio — os dois
+  providers têm instalador próprio) e os ramos de install/update via mise que
+  ele alimentava saem do `provision_providers.go`, sem camada de compatibilidade.
+- **Fim do caminho mise-global no Linux:** `MiseManager`, o `legacy_sweep` de
+  shims pré-mise, o grupo `mise` do `envctl update`, o tipo `mise` e o
+  subcomando `run mise` são removidos — nenhum manifesto provisiona runtime
+  global via mise mais.
+
+## [2.2.0](https://github.com/eajdias/envctl/compare/v2.1.5...v2.2.0) (2026-12-11)
+
+### Changed
+
+- **Doctor não exige binário deployado em execução de fonte:** os
+  checks `Envctl / PATH` e `Envctl / Binary freshness` viram `INFO`
+  para build `dev`/`go run` (checkout + toolchain são o caminho de
+  invocação; nenhum binário permanente é esperado). Binário
+  versionado em uso fora do PATH ou atrás do checkout segue `WARN`.
+- **Sem diagnóstico duplicado para o AGENTS.md global:** arquivo
+  ausente é reportado uma só vez (ERROR do audit `ConfigFile`); o
+  audit de regras do OpenCode só confirma o caminho de carregamento
+  quando o arquivo está presente.
+- **Doctor audita VA-API:** `libva-utils` entra no `gaming.yaml` e o
+  doctor verifica `vainfo` reportando `radeonsi` (espelha o check
+  RADV/`vulkaninfo` existente) — a verificação que a wiki do Arch
+  prescreve para hardware video decode em Polaris.
+
+### Fixed
+
+- **Bootstrap resolve o `uv` via PATH:** no Arch o uv é do pacman
+  (`/usr/bin/uv`), não o `~/.local/bin/uv` do instalador oficial —
+  os passos de Python latest e `ruff` falhavam com exit 127 quando
+  a cópia local não existia. Os scripts agora prependem
+  `~/.local/bin` ao PATH e chamam `uv` bare.
+- **Panic no fallback de diretórios restritos (Windows):** os
+  índices `[4]`/`[5]` sobre uma slice de 5 entradas derrubavam o
+  `run shell` no Windows quando o manifesto vinha vazio; corrigido
+  para `[3]`/`[4]`. Os hints do doctor (`bootstrap.ps1`,
+  `-o envctl.exe`) agora só aparecem no Windows (GOOS-aware).
+
+### Removed
+
+- **envctl-verify removido:** o verificador local universal
+  (`configs/bin/envctl-verify`, entrada de deploy no `shell.yaml`,
+  check de presença no doctor e `verify_script_test.go`) saiu do
+  projeto por simplificação — duplicava o CI e seu verde local não é
+  autoritativo (ferramenta ausente = skip). A verificação passa a ser
+  os comandos do próprio projeto localmente (o subagente `verifier`
+  roda build/vet/test/lint direto) com o CI como gate autoritativo;
+  um `.envctl/verify.sh` de projeto é executado diretamente, sem
+  runner universal. Ver ADR 0010 e `docs/verification.md`.
+- **Contexto pessoal de máquina fora do envctl:** entrada
+  `dev_machine_context` do `shell.yaml` e o template
+  `configs/Dev-AGENTS.md` removidos — `~/Dev/AGENTS.md` é contexto
+  pessoal deste ambiente, não material de provisionamento; o envctl
+  não o semeia mais nem o audita.
+- **Paridade Windows/Ubuntu:** browse MCP ganha instalador no
+  Windows (`providerCLIs`: npm `--prefix ~/.local` no Linux,
+  PowerShell no Windows) e o cleanup do shell remove órfãos
+  `envctl-verify`/`~/.commandcode` em máquinas já provisionadas;
+  docs current-state param de afirmar suporte ao CommandCode
+  (histórico datado preservado).
+
+### Added
+
+- **desktop/notebook:** `envctl run desktop --profile X --with-*` replica os
+  três kits de forma adaptativa (`desktop-atual/generico`, `notebook-alta/
+  baixa`, `windows-dev`) com seleção por categoria (`--with-games --with-dev
+  --with-performance --with-media --with-browser --with-rede --with-emuladores
+  --with-servicos`, `--with-tuning-arriscado`, `--with-agentes-completos`,
+  `--dry-run`): tuning desktop (governor/zram lz4/tmp 8G/sysctl/limine/scx) e
+  notebook (BD-PROCHOT unlock, schedutil/bfq preservados), rede+iwd/sshd/ufw/
+  snapper/health-checks, 2 seeds de emulador (snes9x/rmg), Brave policies,
+  fish kit merge, opencode mínimo zero-fricção, 8 serviços headless
+  (manifesto `services.yaml`, provisionador, auditoria) e guia Windows DEV.
+  Skills: `syncthing-ops` + `termux-phone` absorvidas (catálogo 12→14).
+  Alinhamento inverso (30/11, decisão do dono): o envctl passa a espelhar o
+  ambiente atual — cmdline real do kit (sem `preempt/split_lock/zswap` e sem
+  `gpu_recovery=0`), `scx_lavd` direto no lugar de `scx_loader`/bpfland, sem
+  LACT (mclk manual), `ananicy-cpp` desligado por desenho; gaming perde
+  `sunshine/lact/mednafen/assets/skyscraper/snes9x-gtk/flycast/vita3k` e os
+  emus `-bin` viram os nomes AUR reais (`pcsx2/azahar/melonds/cemu`); core
+  enxuto sem `stylelint/pyright/pytest/sqlfluff`, toolbox homelab, libs
+  Python via pacman (padrão passa a ser `uv --with`/venv) e MCPs
+  descontinuados; `tmux`/`mosh` ficam. Catálogo volta a 10 skills
+  (saem `envctl`, `git-workflow`, `syncthing-ops`, `termux-phone`).
+- **cleanup:** CommandCode removido por completo (CLI `envctl commandcode`,
+  configs `configs/commandcode/`, auditoria/agentes, deploy de skills,
+  modo `permissions_union`, overlay de shims MCP e o override
+  `.commandcode/verify.sh` do gate — renomeado p/ `.envctl/verify.sh`);
+  no Arch o mise é ignorado (pacman dono de Node/Go/pnpm, Python via uv
+  `latest`); skills de supervisão/watchdog/routing só-OpenCode.
 - **self-update:** `envctl self-update` (opt-in, sem sudo) — resolve a última
   release via API, baixa o asset loose + `SHA256SUMS.txt`, verifica o hash e
   instala por cima do binário com `.bak.YYYYMMDD-HHMMSS` ao lado (rename antes

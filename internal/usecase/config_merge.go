@@ -474,72 +474,6 @@ func deepMergeMaps(tpl, live map[string]any) map[string]any {
 	return merged
 }
 
-// permissionsShape is the CommandCode settings contract the union merge
-// understands. Anything else is not merged — the live file wins untouched.
-type permissionsShape struct {
-	Permissions struct {
-		Allow []string `json:"allow"`
-		Ask   []string `json:"ask"`
-		Deny  []string `json:"deny"`
-	} `json:"permissions"`
-}
-
-// mergePermissionsUnion merges the CommandCode settings shape by union:
-// template entries and operator/agent-approved entries coexist, template
-// order first, extras appended. Either side failing to decode to the shape
-// is an error and the caller keeps the live file untouched with a warning.
-func mergePermissionsUnion(template, existing []byte) ([]byte, error) {
-	// Fail closed on shape: both sides must carry the permissions object,
-	// otherwise "merging" would silently mint a new shape around user data.
-	for name, data := range map[string][]byte{"template": template, "live file": existing} {
-		var shape map[string]json.RawMessage
-		if err := json.Unmarshal(data, &shape); err != nil {
-			return nil, fmt.Errorf("%s is not a permissions settings file: %w", name, err)
-		}
-		raw, ok := shape["permissions"]
-		if !ok {
-			return nil, fmt.Errorf("%s is not a permissions settings file: missing permissions object", name)
-		}
-		var obj map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &obj); err != nil {
-			return nil, fmt.Errorf("%s is not a permissions settings file: permissions is not an object", name)
-		}
-	}
-	var tpl, live permissionsShape
-	if err := json.Unmarshal(template, &tpl); err != nil {
-		return nil, fmt.Errorf("template is not a permissions settings file: %w", err)
-	}
-	if err := json.Unmarshal(existing, &live); err != nil {
-		return nil, fmt.Errorf("live file is not a permissions settings file: %w", err)
-	}
-	live.Permissions.Allow = unionStrings(tpl.Permissions.Allow, live.Permissions.Allow)
-	live.Permissions.Ask = unionStrings(tpl.Permissions.Ask, live.Permissions.Ask)
-	live.Permissions.Deny = unionStrings(tpl.Permissions.Deny, live.Permissions.Deny)
-	out, err := json.MarshalIndent(map[string]any{"permissions": live.Permissions}, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return append(out, '\n'), nil
-}
-
-func unionStrings(base, extra []string) []string {
-	seen := make(map[string]bool, len(base)+len(extra))
-	out := make([]string, 0, len(base)+len(extra))
-	for _, s := range base {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
-		}
-	}
-	for _, s := range extra {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 func mergeMarkersFor(mode entity.MergeMode) (managedStart, managedEnd string, ok bool) {
 	switch mode {
 	case entity.MergeMarkdownSections:
@@ -592,8 +526,6 @@ func applyConfigMerge(mode entity.MergeMode, template, existing []byte) ([]byte,
 		return mergeJSONDeps(template, existing)
 	case entity.MergeJSONDeep:
 		return mergeJSONDeep(template, existing)
-	case entity.MergePermissionsUnion:
-		return mergePermissionsUnion(template, existing)
 	default:
 		return template, nil
 	}

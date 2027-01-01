@@ -13,7 +13,7 @@ manifests/
 ├── performance_cachyos.yaml # Perfil opt-in CachyOS (zram; sem tuning genérico)
 ├── git.yaml         # Otimizações de performance e configurações globais do Git
 ├── shell.yaml       # Variáveis de ambiente, diretórios protegidos e templates de arquivo
-├── skills.yaml      # Catálogo das 12 skills de agentes de IA (com escopo por ambiente)
+├── skills.yaml      # Catálogo das 10 skills de agentes de IA (com escopo por ambiente)
 └── windows.yaml     # Tweaks de registro, Developer Mode e fontes do Windows 11
 ```
 
@@ -43,8 +43,8 @@ ver o arquivo; nenhum exemplo é recopilado aqui).
 | :--- | :--- | :--- |
 | `winget` | Windows Package Manager | `winget install --exact --id <name> --silent` |
 | `apt` | Advanced Package Tool (Debian/Ubuntu) | `apt-get install -y --no-install-recommends <name>` |
-| `mise` | mise dev-tool manager (runtimes + ferramentas via backends, ex.: `npm:<pkg>`) | `mise install --yes <name>` + `mise use -g <name>` (o pin ativa; sem ele o registro fica órfão) |
-| `pip` | Python PIP / UV | `pip install <name>` |
+| `npm` | npm do Node de sistema (globals `latest`, todos os OS; no Windows o prefixo default `%APPDATA%\npm`, no Linux `--prefix ~/.local`) | `npm install -g <name>` |
+| `pip` | Python via uv | `uv tool install --upgrade <name>` (ferramentas) · `uv pip install --system --upgrade <name>` (bibliotecas) |
 
 ---
 
@@ -128,8 +128,8 @@ recopilado aqui).
 ## 📄 6. `manifests/debloat_windows.yaml`
 
 Debloat do Windows 11 absorvido do `windows11-clean` — aplicado pelo perfil
-`envctl run windows` ou standalone via `envctl run debloat`. São **99 tweaks**
-(38 registro + 34 Appx + 9 serviços `Disabled` + 11 serviços `Manual` + 4
+`envctl run windows` ou standalone via `envctl run debloat`. São **100 tweaks**
+(38 registro + 34 Appx + 10 serviços `Disabled` + 11 serviços `Manual` + 4
 startup entries + 3 `Command` + 1 `Onedrive` + suporte a `Binary`) em 8
 categorias (`telemetry`, `privacy`, `gaming`, `apps`, `services`, `startup`,
 `power`, `onedrive`). Reusa o schema de `windows.yaml` com tipos extras:

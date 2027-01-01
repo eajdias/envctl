@@ -148,26 +148,6 @@ func TestMergeJSONDeepRejectsNonObjects(t *testing.T) {
 	}
 }
 
-func TestMergePermissionsUnion(t *testing.T) {
-	template := []byte(`{"permissions": {"allow": ["Edit", "Write"], "ask": ["Shell(rm:*)"], "deny": ["Edit(.git/**)"]}}`)
-	live := []byte(`{"permissions": {"allow": ["Write", "Shell(custom:*)"], "ask": [], "deny": ["Edit(.git/**)"]}}`)
-	out, err := mergePermissionsUnion(template, live)
-	if err != nil {
-		t.Fatalf("merge: %v", err)
-	}
-	var got permissionsShape
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatalf("output must decode: %v", err)
-	}
-	wantAllow := []string{"Edit", "Write", "Shell(custom:*)"}
-	if strings.Join(got.Permissions.Allow, ",") != strings.Join(wantAllow, ",") {
-		t.Errorf("allow must union template-first, got %v", got.Permissions.Allow)
-	}
-	if len(got.Permissions.Ask) != 1 || len(got.Permissions.Deny) != 1 {
-		t.Errorf("ask/deny survive, got %+v", got.Permissions)
-	}
-}
-
 func TestMergeMarkdownPreservesFrontmatter(t *testing.T) {
 	template := "---\nname: x\ndescription: y\n---\n" +
 		markdownManagedStart + "\nmanaged body\n" + markdownManagedEnd + "\n" +
@@ -214,14 +194,5 @@ func TestMergeScriptSectionsPowerShellProfile(t *testing.T) {
 	again := string(mergeScriptSections([]byte(template), []byte(got)))
 	if again != got {
 		t.Errorf("script merge must be idempotent:\n%s\nvs\n%s", got, again)
-	}
-}
-
-func TestMergePermissionsUnionRejectsOtherShapes(t *testing.T) {
-	if _, err := mergePermissionsUnion([]byte(`{"other": 1}`), []byte(`{"permissions": {"allow": []}}`)); err == nil {
-		t.Error("template without permissions shape must fail")
-	}
-	if _, err := mergePermissionsUnion([]byte(`{"permissions": {"allow": []}}`), []byte(`garbage`)); err == nil {
-		t.Error("unparseable live file must fail (kept untouched)")
 	}
 }
