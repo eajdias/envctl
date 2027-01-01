@@ -241,9 +241,12 @@ const (
 
 // Diagnostic contains the result of an audit check.
 type Diagnostic struct {
-	Category DiagnosticStatus `yaml:"status"` // Status (OK/WARN/ERROR)
-	System   string           `yaml:"system"` // e.g. "Winget", "Git", "Skills"
-	Target   string           `yaml:"target"`
-	Details  string           `yaml:"details"`
-	FixHint  string           `yaml:"fix_hint,omitempty"`
+	Category      DiagnosticStatus `yaml:"status"` // Status (OK/WARN/ERROR)
+	System        string           `yaml:"system"` // e.g. "Winget", "Git", "Skills"
+	Target        string           `yaml:"target"`
+	Details       string           `yaml:"details"`
+	FixHint       string           `yaml:"fix_hint,omitempty"`
+	Code          string           `yaml:"code,omitempty"`           // stable id (e.g. "opencode.skills.frontmatter")
+	DependsOn     []string         `yaml:"depends_on,omitempty"`     // codes whose presence suppresses this one
+	PrimaryAction string           `yaml:"primary_action,omitempty"` // exact repair command; empty = manual
 }
