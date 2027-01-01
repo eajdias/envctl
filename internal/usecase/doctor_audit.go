@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"time"
 
 	"github.com/eajdias/envctl/internal/domain/entity"
 	"github.com/eajdias/envctl/internal/domain/repository"
@@ -51,6 +52,32 @@ type DoctorAuditUseCase struct {
 	// checkUpdates enables the opt-in release comparison behind
 	// doctor --check-updates. Off by default: the doctor stays offline.
 	checkUpdates bool
+	// onDiagnostic, when set (web console), receives each diagnostic as soon
+	// as its check finishes so the UI can show live progress instead of
+	// waiting for the whole audit. CLI leaves it nil.
+	onDiagnostic func(entity.Diagnostic)
+	// historyDir, when set (CLI wiring: ~/.envctl), persists each audit
+	// snapshot under <historyDir>/audits/ for `doctor --last` and future reads.
+	historyDir       string
+	lastSnapshotPath string
+}
+
+// SetHistoryDir enables persisting each completed audit under
+// <dir>/audits/<timestamp>.json plus latest.json. Empty disables it.
+func (uc *DoctorAuditUseCase) SetHistoryDir(dir string) {
+	uc.historyDir = dir
+}
+
+// LastSnapshotPath returns the snapshot path written by the last Execute, or
+// "" when persisting is disabled or the write failed.
+func (uc *DoctorAuditUseCase) LastSnapshotPath() string {
+	return uc.lastSnapshotPath
+}
+
+// SetDiagnosticObserver registers a callback invoked as each check completes.
+// It does not change the returned report; nil clears the observer.
+func (uc *DoctorAuditUseCase) SetDiagnosticObserver(fn func(entity.Diagnostic)) {
+	uc.onDiagnostic = fn
 }
 
 func NewDoctorAuditUseCase(
@@ -91,15 +118,15 @@ func defaultGitDescribe(ctx context.Context, repoDir string) (string, error) {
 }
 
 type AuditReport struct {
-	Diagnostics []entity.Diagnostic
-	TotalChecks int
-	Passed      int
-	Warnings    int
-	Errors      int
+	Diagnostics []entity.Diagnostic `json:"diagnostics"`
+	TotalChecks int                 `json:"total_checks"`
+	Passed      int                 `json:"passed"`
+	Warnings    int                 `json:"warnings"`
+	Errors      int                 `json:"errors"`
 	// Diffs holds template-vs-live previews for divergent overwrite config
 	// files. Populated only when diff preview is enabled (SetShowDiff);
 	// empty otherwise, so the default report shape is unchanged.
-	Diffs []FileDiff
+	Diffs []FileDiff `json:"diffs,omitempty"`
 }
 
 // SetShowDiff enables template-vs-live previews for divergent overwrite
@@ -143,6 +170,9 @@ func (uc *DoctorAuditUseCase) Execute(ctx context.Context) (*AuditReport, error)
 			report.Passed++
 			uc.logger.Info("[AUDIT-INFO] [%s] %s: %s", diag.System, diag.Target, diag.Details)
 		}
+		if uc.onDiagnostic != nil {
+			uc.onDiagnostic(diag)
+		}
 	}
 
 	// 1. Audit Environment Variables
@@ -183,8 +213,8 @@ func (uc *DoctorAuditUseCase) Execute(ctx context.Context) (*AuditReport, error)
 	uc.auditBrowserStack(addDiag)
 	// 10. Audit Git Worktree Support
 	uc.auditWorktreeSupport(ctx, addDiag)
-	// 10.5 Audit the local verification wiring: the same gates run by the
-	uc.auditVerifyWiring(addDiag)
+	// 10.5 Audit legacy global hook wiring absence
+	uc.auditLegacyGlobalWiring(addDiag)
 	// 11. Audit Linux Toolchain Bootstrap (Linux only)
 	uc.auditLinuxToolchain(ctx, addDiag)
 	// 11.5. Audit WSL Ubuntu secondary shell (Windows only)
@@ -193,10 +223,22 @@ func (uc *DoctorAuditUseCase) Execute(ctx context.Context) (*AuditReport, error)
 	uc.auditConsoleCodePage(ctx, addDiag)
 	// 12. Audit OpenCode storage accumulation & standardized temp folder
 	uc.auditTempAndScratch(addDiag)
-	// 13. Audit CommandCode Agent Health
-	uc.auditCommandCodeHealth(addDiag)
 	// 14. Audit System Specs (Windows-only hardware inventory; informational,
 	// never a warning: absence is context). Other platforms are silent.
 	uc.auditSystemSpecs(ctx, addDiag)
+
+	if uc.historyDir != "" {
+		path, saveErr := SaveAuditSnapshot(uc.historyDir, report, uc.envctlVersion, time.Now())
+		if saveErr != nil {
+			if uc.logger != nil {
+				uc.logger.Warn("[AUDIT-SAVE] failed to save audit snapshot: %v", saveErr)
+			}
+		} else {
+			uc.lastSnapshotPath = path
+			if uc.logger != nil {
+				uc.logger.Info("[AUDIT-SAVED] audit snapshot saved to %s", path)
+			}
+		}
+	}
 	return report, nil
 }

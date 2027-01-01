@@ -21,7 +21,7 @@ func TestFirstVersionToken(t *testing.T) {
 		{"1.55.1", "1.55.1"},
 		{"opencode v2.0.5", "2.0.5"},
 		{"mise 2026.9.9", "2026.9.9"},
-		{"CommandCode CLI v1.56.0 (linux)", "1.56.0"},
+		{"opencode v1.56.0 (linux)", "1.56.0"},
 		{"v0.0.55", "0.0.55"},
 		{"no numbers here", ""},
 		{"", ""},
@@ -91,7 +91,7 @@ func TestClassifyInstallSource(t *testing.T) {
 		home string
 		want string
 	}{
-		{filepath.Join(home, ".local", "share", "mise", "shims", "cmdc"), home, sourceMise},
+		{filepath.Join(home, ".local", "share", "mise", "shims", "opencode"), home, sourceMise},
 		{filepath.Join(home, ".local", "bin", "opencode"), home, sourceEnvctl},
 		{filepath.Join(home, ".opencode", "bin", "opencode"), home, sourceEnvctl},
 		{"/usr/bin/opencode", home, sourceSystem},
@@ -109,7 +109,7 @@ func TestClassifyInstallSource(t *testing.T) {
 // alone" branch.
 func TestSourceLabelIsDisplayOnly(t *testing.T) {
 	home := "/home/user"
-	miseShim := filepath.Join(home, ".local", "share", "mise", "shims", "cmdc")
+	miseShim := filepath.Join(home, ".local", "share", "mise", "shims", "opencode")
 	if got := classifyInstallSource(miseShim, home); got != sourceMise {
 		t.Fatalf("mise path classified as %q, want %q", got, sourceMise)
 	}
@@ -134,7 +134,7 @@ func TestClassifyInstallSourceMiseBeforeEnvctl(t *testing.T) {
 	if got := classifyInstallSource(miseShim, home); got != sourceMise {
 		t.Errorf("classifyInstallSource(%q) = %q, want %q (mise prefix must win over .local)", miseShim, got, sourceMise)
 	}
-	localBin := filepath.Join(home, ".local", "bin", "cmdc")
+	localBin := filepath.Join(home, ".local", "bin", "opencode")
 	if got := classifyInstallSource(localBin, home); got != sourceEnvctl {
 		t.Errorf("classifyInstallSource(%q) = %q, want %q", localBin, got, sourceEnvctl)
 	}
@@ -176,13 +176,13 @@ func TestProviderCLIsAreInstallable(t *testing.T) {
 		if tool.name == "" || tool.binary == "" {
 			t.Errorf("provider entry is incomplete: %+v", tool)
 		}
-		if tool.npmPkg == "" && tool.windowsInstaller == "" && tool.installer == "" {
+		if tool.windowsInstaller == "" && tool.installer == "" {
 			t.Errorf("%s has no install path at all", tool.name)
 		}
-		if onWindows && tool.npmPkg == "" && tool.windowsInstaller == "" {
+		if onWindows && tool.windowsInstaller == "" {
 			t.Errorf("%s has no Windows install path", tool.name)
 		}
-		if !onWindows && tool.npmPkg == "" && tool.installer == "" {
+		if !onWindows && tool.installer == "" {
 			t.Errorf("%s has no Linux install path", tool.name)
 		}
 	}
@@ -212,6 +212,25 @@ func TestOpenCodeProviderUsesV2Installer(t *testing.T) {
 // alive. The Windows installer must stop the process first and retry the
 // replacement (observed 2026-10-29: update 2.0.23 -> 2.2.1 failed in
 // Expand-Archive over a live binary).
+// browse is the only MCP every shipped template enables, on every OS:
+// phase 0 must be able to install it on Linux (npm prefix) and Windows
+// (PowerShell npm prefix) alike.
+func TestBrowseProviderHasInstallPaths(t *testing.T) {
+	for _, tool := range providerCLIs() {
+		if tool.binary != "browse" {
+			continue
+		}
+		if !strings.Contains(tool.installer, "@opencode/browse") || !strings.Contains(tool.installer, "--prefix") {
+			t.Errorf("browse Linux installer = %q, want npm prefix install of @opencode/browse", tool.installer)
+		}
+		if !strings.Contains(tool.windowsInstaller, "@opencode/browse") || !strings.Contains(tool.windowsInstaller, "browse.cmd") {
+			t.Errorf("browse Windows installer = %q, want npm prefix install verifying browse.cmd", tool.windowsInstaller)
+		}
+		return
+	}
+	t.Fatal("browse provider is missing from providerCLIs()")
+}
+
 func TestOpenCodeWindowsInstallerReplacesLiveBinary(t *testing.T) {
 	for _, tool := range providerCLIs() {
 		if tool.binary != "opencode" {

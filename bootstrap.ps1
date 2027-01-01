@@ -2,11 +2,24 @@
 .SYNOPSIS
     Bootstrap installer and runner for envctl (Windows 11 PRO).
 .DESCRIPTION
-    Downloads the latest release of envctl, extracts it, and executes the provisioner.
+    Downloads the latest release of envctl, installs it per-user and runs the
+    READ-ONLY audit by default (doctor --diff): it changes nothing on the OS
+    besides installing envctl itself, saves the audit snapshot under
+    ~/.envctl/audits/ and opens the local web UI on graphical desktops.
+    Provisioning only runs when asked explicitly (UI check-mode or
+    -Command run / -Subsystem <name> / envctl run ... from a terminal).
     Can be run via:
         irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1 | iex
     Or with parameters:
-        & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Subsystem shell
+        & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Command run -Subsystem shell
+        & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eajdias/envctl/main/bootstrap.ps1))) -Command doctor -NoUI
+
+    UI: on a graphical interactive desktop the bootstrap runs the console with
+    --ui automatically (pass -NoUI to keep the plain terminal experience;
+    -UINoOpen prints the one-time URL instead of opening the browser; -UI forces
+    it on headless hosts). -PrintArgs prints the computed envctl arguments and
+    exits without downloading or running anything. -DryRun only applies to
+    -Command run (preview without writing).
 
     CONTRACT (mirrored in bootstrap.sh - keep both in sync):
       REPO=eajdias/envctl | VERSION from -Version (default latest) | asset name
@@ -19,14 +32,18 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [string]$Command = "run",
+    [string]$Command = "",
 
     [Parameter(Position = 1)]
     [string]$Subsystem = "all",
 
     [string]$Version = "latest",
     [switch]$DryRun,
-    [switch]$Force
+    [switch]$Force,
+    [switch]$UI,
+    [switch]$NoUI,
+    [switch]$UINoOpen,
+    [switch]$PrintArgs
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,6 +70,43 @@ function Write-Status {
     } else {
         Write-Output $Message
     }
+}
+
+# Interactive graphical session detection for Day-0 UI auto-open. Any CI,
+# SSH/remote session, service session or redirected console is headless.
+function Test-InteractiveGui {
+    if ($env:CI -or $env:GITHUB_ACTIONS) { return $false }
+    if ($env:SSH_CONNECTION -or $env:SSH_TTY) { return $false }
+    if (-not [Environment]::UserInteractive) { return $false }
+    if ($env:SESSIONNAME -and ($env:SESSIONNAME -ieq "Services" -or $env:SESSIONNAME -ieq "Service")) { return $false }
+    if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false }
+    return $true
+}
+
+function Get-EffectiveCommand {
+    if ($Command) { return $Command }
+    if ($Subsystem -and $Subsystem -ne "all") { return "run" }
+    return "doctor"
+}
+
+function Build-BootstrapArgs {
+    $effective = Get-EffectiveCommand
+    $list = @($effective)
+    if ($effective -eq "run" -and $Subsystem) { $list += $Subsystem }
+    if ($effective -eq "doctor") { $list += "--diff" }
+    if ($DryRun -and $effective -eq "run") { $list += "--dry-run" }
+    if (-not $NoUI -and ($effective -eq "doctor" -or $effective -eq "run")) {
+        $wantUI = $UI -or $UINoOpen -or (Test-InteractiveGui)
+        if ($wantUI) { $list += "--ui" }
+        if ($UINoOpen) { $list += "--ui-no-open" }
+    }
+    return $list
+}
+
+$BootstrapArgs = Build-BootstrapArgs
+if ($PrintArgs) {
+    Write-Output ($BootstrapArgs -join " ")
+    exit 0
 }
 
 Write-Status "================================================================" -Color Cyan
@@ -165,16 +219,13 @@ if ((Test-Path $LocalExe) -and (-not $Force)) {
     }
 }
 
-# 4. Execute envctl with arguments
-$ArgsList = @()
-if ($Command) { $ArgsList += $Command }
-if ($Subsystem -and $Command -eq "run") { $ArgsList += $Subsystem }
-if ($DryRun) { $ArgsList += "--dry-run" }
+# 4. Execute envctl with arguments (built once above so -PrintArgs can inspect them)
+$ArgsList = $BootstrapArgs
 
 Write-Status "[*] Launching: $TargetExe $($ArgsList -join ' ')" -Color Cyan
 & $TargetExe @ArgsList
 
-if ($LASTEXITCODE -eq 0 -and $Command -eq "run") {
+if ($LASTEXITCODE -eq 0 -and $BootstrapArgs.Count -gt 0 -and $BootstrapArgs[0] -eq "run") {
     Write-Status ""
     Write-Status "⚠️  Provisionamento concluído. Reinicie o OpenCode para aplicar o novo shell PowerShell." -Color Yellow
     Write-Status "   Arquivos temporários dos agentes LLM agora usam C:\temp (ENVCTL_TEMP)." -Color Yellow

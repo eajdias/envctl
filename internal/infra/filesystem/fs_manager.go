@@ -9,14 +9,40 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
-type FileSystemManager struct{}
+type FileSystemManager struct {
+	mu      sync.Mutex
+	backups []string
+}
 
 // NewFileSystemManager creates a new FileSystemManager instance.
 func NewFileSystemManager() *FileSystemManager {
 	return &FileSystemManager{}
+}
+
+// recordBackup appends a created backup path for session-level UI reporting.
+func (f *FileSystemManager) recordBackup(path string) {
+	if f == nil || path == "" {
+		return
+	}
+	f.mu.Lock()
+	f.backups = append(f.backups, path)
+	f.mu.Unlock()
+}
+
+// DrainBackups returns and clears the backup paths recorded since the last call.
+func (f *FileSystemManager) DrainBackups() []string {
+	if f == nil {
+		return nil
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := f.backups
+	f.backups = nil
+	return out
 }
 
 // ExpandUserPath resolves paths with ~, %USERPROFILE%, %APPDATA%, and forward slashes.
@@ -230,7 +256,12 @@ func (f *FileSystemManager) WriteWithBackup(destPath string, content []byte, per
 	}
 
 	// Write the new content atomically, backing up differing live bytes first.
-	return storeWithBackup(expanded, existing, content, perm, perm)
+	backupPath, err := storeWithBackup(expanded, existing, content, perm, perm)
+	if err != nil {
+		return "", err
+	}
+	f.recordBackup(backupPath)
+	return backupPath, nil
 }
 
 // SetStrictWindowsACL restricts file/directory permissions to the current user only.
@@ -337,9 +368,11 @@ func (f *FileSystemManager) CopyEmbeddedTree(embeddedFS fs.FS, sourceDir, target
 		if fi, statErr := os.Stat(targetPath); statErr == nil {
 			backupMode = fi.Mode().Perm()
 		}
-		if _, err := storeWithBackup(targetPath, existing, data, mode, backupMode); err != nil {
+		backupPath, err := storeWithBackup(targetPath, existing, data, mode, backupMode)
+		if err != nil {
 			return err
 		}
+		f.recordBackup(backupPath)
 
 		count++
 		return nil

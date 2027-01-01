@@ -52,78 +52,13 @@ func (uc *DoctorAuditUseCase) auditEnvPackages(ctx context.Context, addDiag func
 }
 
 // 9. Audit Browser & Playwright
-// 9.1 Audit Google Chrome (native system browser for chrome-devtools MCP
-// & CLI tools). Playwright CLI brings its own bundled Chromium, so a
-// missing system Chrome only matters for chrome-devtools-mcp — downgrade
-// to Info on Linux instead of warning on every headless VPS.
+// 9.1 Playwright bundled Chromium + pw wrapper: deterministic automation
+// (`playwright-cli` via `pw`) runs on the bundled build, so verify at least
+// one usable binary exists under the playwright cache
+// (%LOCALAPPDATA%\ms-playwright on Windows, ~/.cache/ms-playwright on
+// POSIX), plus the provisioned wrapper itself. Google Chrome and the
+// chrome-devtools MCP are no longer provisioned (removed 2027-01-01).
 func (uc *DoctorAuditUseCase) auditBrowserStack(addDiag func(entity.Diagnostic)) {
-	isLinux := runtime.GOOS == "linux"
-	chromePath := ""
-	if runtime.GOOS == "windows" {
-		candidates := []string{
-			`C:\Program Files\Google\Chrome\Application\chrome.exe`,
-			`C:\Program Files (x86)\Google\Chrome\Application\chrome.exe`,
-		}
-		if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
-			candidates = append(candidates, filepath.Join(localAppData, `Google\Chrome\Application\chrome.exe`))
-		}
-		for _, c := range candidates {
-			if uc.fsManager.Exists(c) {
-				chromePath = c
-				break
-			}
-		}
-	} else {
-		candidates := []string{
-			"/usr/bin/google-chrome",
-			"/usr/bin/google-chrome-stable",
-			"/usr/bin/chromium-browser",
-			"/usr/bin/chromium",
-		}
-		for _, c := range candidates {
-			if uc.fsManager.Exists(c) {
-				chromePath = c
-				break
-			}
-		}
-	}
-	if chromePath == "" {
-		if p, err := exec.LookPath("google-chrome"); err == nil {
-			chromePath = p
-		} else if p, err := exec.LookPath("chrome"); err == nil {
-			chromePath = p
-		}
-	}
-
-	if chromePath == "" {
-		fixHint := "install Google Chrome (winget install Google.Chrome / apt install google-chrome-stable)"
-		category := entity.DiagWarning
-		system := "Browser"
-		details := "Google Chrome not detected (recommended for chrome-devtools-mcp)"
-		if isLinux {
-			category = entity.DiagInfo
-			details = "Google Chrome not detected (only needed for chrome-devtools-mcp; Playwright CLI brings its own bundled Chromium)"
-		}
-		addDiag(entity.Diagnostic{
-			Category: category,
-			System:   system,
-			Target:   "Google Chrome",
-			Details:  details,
-			FixHint:  fixHint,
-		})
-	} else {
-		addDiag(entity.OK(
-			"Browser",
-			"Google Chrome",
-			fmt.Sprintf("Google Chrome detected at %s", chromePath),
-		))
-	}
-
-	// 9.2 Audit Playwright CLI bundled Chromium + pw wrapper: deterministic
-	// automation (`playwright-cli` via `pw`) runs on the bundled build, so
-	// verify at least one usable binary exists under the playwright cache
-	// (%LOCALAPPDATA%\ms-playwright on Windows, ~/.cache/ms-playwright on
-	// POSIX), plus the provisioned wrapper itself.
 	browserCacheDir := ""
 	pwWrapper := ""
 	if runtime.GOOS == "windows" {
@@ -207,22 +142,17 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 			desc string
 		}{
 			{"mise", "mise dev-tool manager"},
-			{"node", "Node.js (via mise)"},
+			{"node", "Node.js (latest, tarball oficial)"},
 			{"opencode", "OpenCode CLI"},
-			{"cmdc", "CommandCode CLI"},
 			{"gh", "GitHub CLI"},
 			{"delta", "git-delta pager"},
 			{"yq", "yq YAML/JSON processor"},
 			{"uv", "uv Python package manager"},
 			{"ruff", "ruff linter (via uv)"},
 			{"fd", "fd (fdfind symlink)"},
-			{"stylelint", "Stylelint CSS/SCSS linter (via npm)"},
-			{"golangci-lint", "golangci-lint (CI lint gate, used by envctl-verify)"},
-			{"bun", "Bun JS/TS runtime (browser CLI/MCP launcher via bunx)"},
-			{"playwright-chromium", "Playwright CLI bundled Chromium (deterministic automation via CLI installer)"},
+			{"golangci-lint", "golangci-lint (CI lint gate)"},
 			{"go", "Go programming language SDK"},
 			{"fzf", "fzf (built-in directory walker)"},
-			{"hadolint", "hadolint (Dockerfile linter)"},
 		}
 
 		// fzf needs to be new enough to own its directory walker (0.47+):
@@ -237,6 +167,16 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 			fzfVersion = strings.TrimSpace(string(out))
 		}
 		for _, t := range bootstrapTools {
+			// Arch ownership (30/11/2026): pacman owns Node/Go; mise is not
+			// expected there, so its absence is context, never a warning.
+			if entity.DetectedPlatform().Family == entity.DistroArch && (t.name == "mise" || t.name == "node") {
+				addDiag(entity.Info(
+					"LinuxBootstrap",
+					t.desc,
+					"Skipped on Arch (pacman owns Node/Go; Python via uv)",
+				))
+				continue
+			}
 			found := false
 			if t.name == "fzf" {
 				found = fzfHasWalker(fzfVersion)
@@ -297,10 +237,3 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 		}
 	}
 }
-
-// auditCommandCodeAgents validates every custom agent definition under
-// <ccConfigDir>/agents, so a broken file cannot silently disable delegation.
-// Two failure shapes are covered: a file that does not load at all (missing or
-// mismatched frontmatter name) and a file that loads with a schema value the
-// runtime will ignore, which quietly strips the agent of capabilities.
-// Reserved names are skipped: CommandCode owns those and ignores a custom file.

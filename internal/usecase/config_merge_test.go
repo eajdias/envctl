@@ -162,13 +162,13 @@ func TestMergeJSONDepsRejectsInvalidDestination(t *testing.T) {
 }
 
 const markdownTemplateFixture = `<!-- envctl:managed:start -->
-# CommandCode Environment Manifest
+# Agent Environment Manifest
 
 ## Ambiente
 - **OS:** Windows 11
 
-## CommandCode
-- **Config:** ~/.commandcode/settings.json
+## Agent
+- **Config:** ~/.config/opencode/opencode.json
 <!-- envctl:managed:end -->
 
 <!-- envctl:user:start -->
@@ -197,7 +197,7 @@ func TestMergeMarkdownSectionsPreservesUserBlock(t *testing.T) {
 	merged := string(mergeMarkdownSections([]byte(markdownTemplateFixture), []byte(existing)))
 
 	// Managed block comes from the template (fresh), not the stale destination.
-	if !strings.Contains(merged, "# CommandCode Environment Manifest") {
+	if !strings.Contains(merged, "# Agent Environment Manifest") {
 		t.Errorf("merged output lost the template managed header\n---\n%s", merged)
 	}
 	if strings.Contains(merged, "old managed content (stale)") {
@@ -242,14 +242,14 @@ func TestMergeMarkdownSectionsIsIdempotent(t *testing.T) {
 func TestMergeMarkdownSectionsWithoutMarkersKeepsEverything(t *testing.T) {
 	// A legacy destination (no markers at all) is preserved whole as user
 	// content: nothing the user wrote is ever lost on the first migration.
-	legacy := "# CommandCode Environment Manifest\n\n## Erros / Lições (não repetir)\n\n- lição antiga sem marcador\n"
+	legacy := "# Agent Environment Manifest\n\n## Erros / Lições (não repetir)\n\n- lição antiga sem marcador\n"
 
 	merged := string(mergeMarkdownSections([]byte(markdownTemplateFixture), []byte(legacy)))
 
 	if !strings.Contains(merged, "- lição antiga sem marcador") {
 		t.Errorf("legacy content must be preserved\n---\n%s", merged)
 	}
-	if !strings.Contains(merged, "# CommandCode Environment Manifest") {
+	if !strings.Contains(merged, "# Agent Environment Manifest") {
 		t.Errorf("template managed content must be present\n---\n%s", merged)
 	}
 }

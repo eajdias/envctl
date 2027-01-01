@@ -109,7 +109,7 @@ func (uc *DoctorAuditUseCase) auditPyLauncherDefault(ctx context.Context, addDia
 		"Environment",
 		"py launcher default",
 		"py default is a free-threaded (t) build — C-extension imports crash while pip metadata stays green",
-		`pin %LOCALAPPDATA%\py.ini [defaults] python=3.14, then open a new shell`,
+		`pin %LOCALAPPDATA%\py.ini [defaults] python=3.15, then open a new shell`,
 	))
 }
 
@@ -155,33 +155,64 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 		}
 	}
 
-	// 1.5b. Audit the mise shims dir on PATH. Every `type: mise` binary
-	// (ssh-manager, prettier, LSP servers) resolves through a shim, so a
-	// machine with the shims dir off PATH spawns nothing even when
-	// `mise ls` reports installed — the exact shape of the ssh-manager
-	// outage (shims_on_path: no, `mcp-ssh-manager` not recognized).
-	if homeDir, err := uc.fsManager.ExpandUserPath("~"); err == nil && homeDir != "" {
-		if shimDir := executil.MiseShimDir(homeDir); shimDir != "" {
-			onPath := false
-			if runtime.GOOS == "windows" {
-				if pathVal, err := uc.envManager.GetEnvVar("User", "Path"); err == nil {
-					onPath = pathListsDir(pathVal, ';', shimDir, true)
+	// 1.5b. Audit the mise shims dir on PATH (skipped on Arch: pacman owns
+	// the runtimes there and mise shims are not part of the toolchain).
+	if entity.DetectedPlatform().Family != entity.DistroArch {
+		if homeDir, err := uc.fsManager.ExpandUserPath("~"); err == nil && homeDir != "" {
+			if shimDir := executil.MiseShimDir(homeDir); shimDir != "" {
+				onPath := false
+				if runtime.GOOS == "windows" {
+					if pathVal, err := uc.envManager.GetEnvVar("User", "Path"); err == nil {
+						onPath = pathListsDir(pathVal, ';', shimDir, true)
+					}
+				} else {
+					onPath = pathListsDir(os.Getenv("PATH"), ':', shimDir, false)
 				}
-			} else {
-				onPath = pathListsDir(os.Getenv("PATH"), ':', shimDir, false)
+				if onPath {
+					addDiag(entity.OK(
+						"Environment",
+						"PATH (mise shims)",
+						"mise shims dir is on PATH (mise-managed binaries resolve)",
+					))
+				} else {
+					addDiag(entity.Warn(
+						"Environment",
+						"PATH (mise shims)",
+						"mise shims dir is not on PATH — per-project mise tools (.mise.toml) do not resolve by bare name",
+						"run 'envctl run shell' to prepend the mise shims dir to the user PATH",
+					))
+				}
+			}
+		}
+	}
+
+	// 1.5c. Audit the npm global dir on PATH (Windows only): the system
+	// Node's default prefix (%APPDATA%\npm) is where `type: npm` globals
+	// live; without it they exist on disk but never resolve by bare name.
+	if runtime.GOOS == "windows" {
+		npmDir := ""
+		if appData := os.Getenv("APPDATA"); appData != "" {
+			npmDir = filepath.Join(appData, "npm")
+		} else if homeDir, err := uc.fsManager.ExpandUserPath("~"); err == nil && homeDir != "" {
+			npmDir = filepath.Join(homeDir, "AppData", "Roaming", "npm")
+		}
+		if npmDir != "" {
+			onPath := false
+			if pathVal, err := uc.envManager.GetEnvVar("User", "Path"); err == nil {
+				onPath = pathListsDir(pathVal, ';', npmDir, true)
 			}
 			if onPath {
 				addDiag(entity.OK(
 					"Environment",
-					"PATH (mise shims)",
-					"mise shims dir is on PATH (mise-managed binaries resolve)",
+					"PATH (npm globals)",
+					"npm global dir is on PATH (npm-global tools resolve)",
 				))
 			} else {
 				addDiag(entity.Warn(
 					"Environment",
-					"PATH (mise shims)",
-					"mise shims dir is not on PATH — mise-managed binaries (ssh-manager, prettier, LSP servers) do not resolve by bare name",
-					"run 'envctl run shell' to prepend the mise shims dir to the user PATH",
+					"PATH (npm globals)",
+					"npm global dir is not on PATH — npm-global tools (tsc, prettier, playwright-cli) do not resolve by bare name",
+					"run 'envctl run shell' to prepend the npm global dir to the user PATH",
 				))
 			}
 		}
@@ -191,12 +222,28 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 	// bootstrap runs `envctl doctor` from a shell the bootstrap cannot refresh,
 	// so the audit (not the install) is what confirms the binary is reachable.
 	if envctlPath, err := exec.LookPath("envctl"); err != nil || envctlPath == "" {
-		addDiag(entity.Warn(
-			"Envctl",
-			"PATH",
-			"envctl is not on PATH — the bootstrap install dir was not persisted",
-			"run 'bootstrap.ps1 -Force' (Windows) or add the install dir to PATH, then open a new shell",
-		))
+		if uc.envctlVersion == "" || uc.envctlVersion == "dev" {
+			// Source/dev run (go run or a dev build): no deployed binary is
+			// expected on this machine — the checkout + Go toolchain are the
+			// invocation path, so absence from PATH is context, not a defect.
+			addDiag(entity.Info(
+				"Envctl",
+				"PATH",
+				"envctl not on PATH — source/dev run, no deployed binary expected",
+				"",
+			))
+		} else {
+			pathHint := "add the install dir (~/.local/bin) to PATH, then open a new shell (install via bootstrap.sh if missing)"
+			if runtime.GOOS == "windows" {
+				pathHint = "run 'bootstrap.ps1 -Force' (Windows) or add the install dir to PATH, then open a new shell"
+			}
+			addDiag(entity.Warn(
+				"Envctl",
+				"PATH",
+				"envctl is not on PATH — the bootstrap install dir was not persisted",
+				pathHint,
+			))
+		}
 	} else {
 		addDiag(entity.OK(
 			"Envctl",
@@ -261,8 +308,7 @@ func (uc *DoctorAuditUseCase) auditConfigFiles(addDiag func(entity.Diagnostic), 
 				// comparison would always diverge.
 				details = "Present on disk (merged with user content)"
 			case cf.RuntimeManaged:
-				// The agent writes to this file while it runs (CommandCode
-				// appends approved commands to its permission list).
+				// The agent writes to this file while it runs.
 				// Provisioning realigns it to the template, so a byte
 				// comparison between runs would always report drift.
 				details = "Present on disk (runtime-managed by the agent; provisioning realigns it)"
@@ -274,13 +320,6 @@ func (uc *DoctorAuditUseCase) auditConfigFiles(addDiag func(entity.Diagnostic), 
 					// forever on Windows.
 					if cf.ID == "opencode_config" {
 						src = withWindowsShellOverlay(src)
-					}
-					// Same for the mise-shim overlay: the deployed MCP
-					// commands carry absolute shim paths. Without mirroring
-					// it here, every machine would report drift forever.
-					// Shared helper (never a second copy of the transform).
-					if cf.ID == "opencode_config" || cf.ID == "opencode_config_linux" || cf.ID == "commandcode_mcp" {
-						src = deployedMCPConfig(src, cf.ID)
 					}
 					if dst, err := uc.fsManager.ReadFile(cf.Destination); err == nil && string(dst) != string(src) {
 						// Three-way drift check (template vs live vs last deploy):
@@ -392,32 +431,13 @@ func (uc *DoctorAuditUseCase) auditWorktreeSupport(ctx context.Context, addDiag 
 	}
 }
 
-// 10.5 Audit the local verification tool and the absence of legacy global
-// wiring. Since v2 envctl installs no git hooks and no agent hooks at all: a
-// global core.hooksPath overrides the .git/hooks of every repository on the
-// machine (their pre-commit/commit-msg were silently disabled), which is
-// interference this tool must never cause. The verifier itself is a tool, run
-// explicitly per project.
-func (uc *DoctorAuditUseCase) auditVerifyWiring(addDiag func(entity.Diagnostic)) {
-	verifierPath, verifierErr := uc.fsManager.ExpandUserPath("~/.local/bin/envctl-verify")
-	if verifierErr != nil {
-		uc.logger.Warn("Could not resolve the verifier path: %v", verifierErr)
-	}
-	if executil.IsExecutableFile(verifierPath) {
-		addDiag(entity.OK(
-			"Verify",
-			"envctl-verify",
-			"local verifier deployed (run explicitly per project: envctl-verify --hook|--git-push)",
-		))
-	} else {
-		addDiag(entity.Warn(
-			"Verify",
-			"envctl-verify",
-			"local verifier not deployed — lint/test failures surface only in CI",
-			"run 'envctl run shell' to deploy ~/.local/bin/envctl-verify",
-		))
-	}
-
+// 10.5 Audit the absence of legacy global wiring. Since v2 envctl installs no
+// git hooks and no agent hooks at all: a global core.hooksPath overrides the
+// .git/hooks of every repository on the machine (their pre-commit/commit-msg
+// were silently disabled), which is interference this tool must never cause.
+// There is no universal local verifier to deploy (ADR 0010): verification is
+// the project's own commands locally plus CI as the authoritative gate.
+func (uc *DoctorAuditUseCase) auditLegacyGlobalWiring(addDiag func(entity.Diagnostic)) {
 	// Legacy global hook wiring must survive nowhere. _envctl-delegate is the
 	// unique marker of a provisioned hooks directory; any leftover means the
 	// machine still overrides other repositories' own hooks.
@@ -654,15 +674,32 @@ func (uc *DoctorAuditUseCase) auditEnvctlFreshness(ctx context.Context, addDiag 
 		uc.checkLatestRelease(ctx, addDiag)
 		return
 	}
+	if uc.envctlVersion == "dev" {
+		// Dev/source build: there is no version contract to compare against
+		// the checkout (go run compiles the current templates every time),
+		// so record context instead of a stale-binary warning.
+		addDiag(entity.Info(
+			"Envctl",
+			"Binary freshness",
+			"dev/source build — freshness comparison applies to versioned binaries",
+			"",
+		))
+		uc.checkLatestRelease(ctx, addDiag)
+		return
+	}
 	if envctlBinaryFresh(uc.envctlVersion, describe) {
 		uc.checkLatestRelease(ctx, addDiag)
 		return
+	}
+	binaryName := "envctl"
+	if runtime.GOOS == "windows" {
+		binaryName = "envctl.exe"
 	}
 	addDiag(entity.Warn(
 		"Envctl",
 		"Binary freshness",
 		fmt.Sprintf("running binary reports %s but the repo checkout is at %s — embedded templates are stale", printableVersion(uc.envctlVersion), describe),
-		`rebuild: go build -ldflags "-X main.Version=$(git describe --tags --always)" -o envctl.exe ./cmd/envctl`,
+		fmt.Sprintf(`rebuild: go build -ldflags "-X main.Version=$(git describe --tags --always)" -o %s ./cmd/envctl`, binaryName),
 	))
 	uc.checkLatestRelease(ctx, addDiag)
 }

@@ -105,7 +105,10 @@ packages:
     os: windows
     category: extras
 
-  # --- Arch/CachyOS (pacman) ---
+  # --- Arch/CachyOS (pacman; AUR-only entries use paru) ---
+  # Probed 30/11: brave-origin-bin/onlyoffice-bin are cachyos repo (pacman);
+  # rustdesk-bin/anydesk-bin/boosteroid/vacuumtube-bin are AUR-only (paru).
+  # Declaring AUR ids as pacman makes `run extras` fail (manager not found).
   - id: brave-origin-bin
     name: Brave browser (CachyOS repo)
     type: pacman
@@ -144,13 +147,13 @@ packages:
 
   - id: rustdesk-bin
     name: RustDesk (remote desktop)
-    type: pacman
+    type: paru
     os: arch,cachyos
     category: extras
 
   - id: anydesk-bin
     name: AnyDesk (remote desktop)
-    type: pacman
+    type: paru
     os: arch,cachyos
     category: extras
 
@@ -162,7 +165,13 @@ packages:
 
   - id: boosteroid
     name: Boosteroid (cloud gaming)
-    type: pacman
+    type: paru
+    os: arch,cachyos
+    category: extras
+
+  - id: vacuumtube-bin
+    name: VacuumTube (DIAL YouTube client)
+    type: paru
     os: arch,cachyos
     category: extras
 

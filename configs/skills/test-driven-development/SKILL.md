@@ -19,7 +19,7 @@ metadata:
 
 ## Triggers (lista estendida)
 
-Viva na lista de catálogo do OpenCode, truncada em 249 chars pelo CommandCode — por isso o resumo
+Viva na lista de catálogo do OpenCode — por isso o resumo
 acima é curto. Quando a skill carregar, use esta lista para casar o pedido:
 
 Triggers: tdd, red green refactor, teste primeiro, failing test, ciclo tdd, disciplina tdd, teste antes do código.

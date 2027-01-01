@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/eajdias/envctl/internal/domain/entity"
 )
@@ -26,3 +27,42 @@ type Logger interface {
 	GetLogFilePath() string
 	Close() error
 }
+
+// EventType identifies a progress event emitted by usecases for live UIs.
+// The string values are the wire contract for SSE JSON payloads.
+type EventType string
+
+const (
+	EventAuditStart EventType = "audit.start"
+	EventDiagnostic EventType = "audit.diagnostic"
+	EventAuditDone  EventType = "audit.done"
+	EventStep       EventType = "run.step"
+	EventOutcome    EventType = "run.outcome" // ok | changed | skipped | failed
+	EventBackup     EventType = "run.backup"
+	EventDone       EventType = "session.done"
+)
+
+// ProgressEvent is a UI-agnostic progress signal emitted while a usecase runs.
+type ProgressEvent struct {
+	Type       EventType          `json:"type"`
+	Command    string             `json:"command,omitempty"`
+	Step       string             `json:"step,omitempty"`
+	Current    int                `json:"current,omitempty"`
+	Total      int                `json:"total,omitempty"`
+	Outcome    string             `json:"outcome,omitempty"` // ok | changed | skipped | failed (EventOutcome)
+	Diagnostic *entity.Diagnostic `json:"diagnostic,omitempty"`
+	BackupPath string             `json:"backup_path,omitempty"`
+	Message    string             `json:"message,omitempty"`
+	At         time.Time          `json:"at"`
+}
+
+// ProgressReporter receives progress events; UIs implement it as a sink.
+type ProgressReporter interface {
+	Report(ProgressEvent)
+}
+
+// NoopReporter discards every event, preserving CLI-only behavior.
+type NoopReporter struct{}
+
+// Report implements ProgressReporter.
+func (NoopReporter) Report(ProgressEvent) {}

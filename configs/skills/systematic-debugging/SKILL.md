@@ -20,7 +20,7 @@ metadata:
 
 ## Triggers (lista estendida)
 
-Viva na lista de catálogo do OpenCode, truncada em 249 chars pelo CommandCode — por isso o resumo
+Viva na lista de catálogo do OpenCode — por isso o resumo
 acima é curto. Quando a skill carregar, use esta lista para casar o pedido:
 
 Triggers: bug, erro, falha, não funciona, quebrou, teste falhando, stack trace, exceção, comportamento inesperado, causa raiz, reproduzir, regressão, investigar, procurar outras instâncias, onde mais isso acontece, variante do mesmo bug.

@@ -16,9 +16,6 @@ func TestAgentInstructionsRequireProactiveSkillLoading(t *testing.T) {
 		"configs/AGENTS.md",
 		"configs/AGENTS.linux.md",
 		"configs/AGENTS.arch.md",
-		"configs/commandcode/AGENTS.md",
-		"configs/commandcode/AGENTS.linux.md",
-		"configs/commandcode/AGENTS.arch.md",
 	}
 
 	for _, path := range paths {
@@ -50,8 +47,7 @@ func TestSubagentRoutingPrefersInlineExecution(t *testing.T) {
 
 // TestSubagentRoutingNamesEveryDispatchableAgent keeps the routing table honest:
 // an agent envctl provisions but the table does not mention is unroutable, so the
-// coordinator either never delegates to it or delegates to the wrong one. The two
-// runtimes name their reviewer differently, and both names must be present.
+// coordinator either never delegates to it or delegates to the wrong one.
 func TestSubagentRoutingNamesEveryDispatchableAgent(t *testing.T) {
 	content := readEmbeddedSkill(t, "subagent-routing")
 
@@ -60,7 +56,6 @@ func TestSubagentRoutingNamesEveryDispatchableAgent(t *testing.T) {
 		"general",
 		"planner",
 		"reviewer",
-		"code-reviewer",
 		"verifier",
 		"docs-writer",
 		"memory-keeper",
@@ -70,31 +65,6 @@ func TestSubagentRoutingNamesEveryDispatchableAgent(t *testing.T) {
 // markdownSection returns the body of the `## <prefix>` section, stopping at the
 // next level-2 heading. Shared skills document one runtime per section, so the
 // contracts below assert vocabulary per runtime instead of per file.
-func markdownSection(t *testing.T, content, prefix string) string {
-	t.Helper()
-
-	var body []string
-	inSection := false
-	for _, line := range strings.Split(content, "\n") {
-		if strings.HasPrefix(line, "## ") {
-			if inSection {
-				break
-			}
-			if strings.HasPrefix(line, prefix) {
-				inSection = true
-				continue
-			}
-		}
-		if inSection {
-			body = append(body, line)
-		}
-	}
-	if !inSection {
-		t.Fatalf("no %q section found", prefix)
-	}
-	return strings.Join(body, "\n")
-}
-
 func requireTerms(t *testing.T, label, section string, terms ...string) {
 	t.Helper()
 	for _, term := range terms {
@@ -122,10 +92,10 @@ func readEmbeddedSkill(t *testing.T, name string) string {
 	return string(data)
 }
 
-// commandCodeVocabulary is the background surface that really exists in
-// CommandCode (docs/background-tasks + agent_output schema in the shipped
-// bundle) and must never leak into the OpenCode section.
-var commandCodeVocabulary = []string{
+// foreignVocabulary is background-task vocabulary from other runtimes: it
+// must never leak into the OpenCode-only skills (a tool that does not exist
+// in this runtime is an error, not a fallback).
+var foreignVocabulary = []string{
 	"agent_output",
 	"agent_id",
 	"run_in_background",
@@ -134,57 +104,33 @@ var commandCodeVocabulary = []string{
 	"shell_output",
 }
 
-func TestSubagentSupervisionIsRuntimeAware(t *testing.T) {
+func TestSubagentSupervisionIsOpenCodeOnly(t *testing.T) {
 	content := readEmbeddedSkill(t, "subagent-supervision")
 
-	openCode := markdownSection(t, content, "## OpenCode")
 	requireTerms(t, "subagent-supervision/OpenCode",
-		openCode,
+		content,
 		"opencode api post /api/session/",
 		"sessionID",
 		"interrupt",
 		"PID",
 	)
-	forbidTerms(t, "subagent-supervision/OpenCode", openCode, commandCodeVocabulary...)
-
-	commandCode := markdownSection(t, content, "## CommandCode")
-	requireTerms(t, "subagent-supervision/CommandCode",
-		commandCode,
-		"agent_output",
-		"agent_id",
-		`action: "kill"`,
-		"kill_shell",
-		"monitor_command",
-	)
-	forbidTerms(t, "subagent-supervision/CommandCode", commandCode, "opencode api")
+	forbidTerms(t, "subagent-supervision", content, foreignVocabulary...)
+	forbidTerms(t, "subagent-supervision", content, "CommandCode")
 }
 
-func TestTaskHangWatchdogIsRuntimeAware(t *testing.T) {
+func TestTaskHangWatchdogIsOpenCodeOnly(t *testing.T) {
 	content := readEmbeddedSkill(t, "task-hang-watchdog")
 
-	openCode := markdownSection(t, content, "## OpenCode")
-	requireTerms(t, "task-hang-watchdog/OpenCode", openCode, "timeout", "PID")
-	forbidTerms(t, "task-hang-watchdog/OpenCode", openCode, commandCodeVocabulary...)
-
-	commandCode := markdownSection(t, content, "## CommandCode")
-	requireTerms(t, "task-hang-watchdog/CommandCode",
-		commandCode,
-		"run_in_background",
-		"shell_output",
-		"task_output",
-		"kill_shell",
-		"monitor_command",
-	)
-	forbidTerms(t, "task-hang-watchdog/CommandCode", commandCode, "opencode api")
+	requireTerms(t, "task-hang-watchdog/OpenCode", content, "timeout", "PID", "sessionID")
+	forbidTerms(t, "task-hang-watchdog", content, foreignVocabulary...)
+	forbidTerms(t, "task-hang-watchdog", content, "CommandCode")
 }
 
-// The CommandCode catalog is built as `description + "\n\n" + when_to_use` and
-// truncated to the first 249 chars, so a skill whose combined text is longer is
-// advertised with a cut description and loses the trigger entirely. The
-// OpenCode catalog is not truncated at all, so the same text serves both
-// runtimes: the summary is what both see, and the long trigger list lives in
-// the body where it is only read after the skill loads.
-const commandCodeCatalogBudget = 247
+// Short catalog text is a repo rule (measured: long descriptions crowd the
+// catalog every turn and dilute trigger matching). Keep the combined
+// description+when_to_use under 247 runes; the long trigger list lives in
+// the body, read only after the skill loads.
+const catalogTextBudget = 247
 
 // whenToUseSkills is the routing/process set where trigger matching actually
 // decides whether the skill gets loaded at all.
@@ -192,7 +138,6 @@ var whenToUseSkills = map[string]bool{
 	"agent-memory":            true,
 	"clarify-before-acting":   true,
 	"code-playbooks":          true,
-	"git-workflow":            true,
 	"subagent-routing":        true,
 	"subagent-supervision":    true,
 	"systematic-debugging":    true,
@@ -207,7 +152,7 @@ type catalogFrontmatter struct {
 	WhenToUse   string `yaml:"when_to_use"`
 }
 
-func TestWhenToUseFitsCommandCodeCatalog(t *testing.T) {
+func TestWhenToUseFitsCatalogBudget(t *testing.T) {
 	entries, err := envctl.EmbeddedFS.ReadDir("configs/skills")
 	if err != nil {
 		t.Fatal(err)
@@ -246,9 +191,9 @@ func TestWhenToUseFitsCommandCodeCatalog(t *testing.T) {
 			t.Errorf("skill %q must declare when_to_use as a folded block (a plain scalar with \": \" breaks the YAML)", name)
 		}
 		combined := utf8.RuneCountInString(fm.Description) + 2 + utf8.RuneCountInString(fm.WhenToUse)
-		if combined > commandCodeCatalogBudget {
-			t.Errorf("skill %q catalog text is %d characters; CommandCode truncates at 249 with JS slice() semantics, so keep description+2+when_to_use <= %d (shorten the summary, move the trigger list into the body)",
-				name, combined, commandCodeCatalogBudget)
+		if combined > catalogTextBudget {
+			t.Errorf("skill %q catalog text is %d characters; keep description+2+when_to_use <= %d (shorten the summary, move the trigger list into the body)",
+				name, combined, catalogTextBudget)
 		}
 		if strings.TrimSpace(fm.Description) == "" {
 			t.Errorf("skill %q lost its description", name)

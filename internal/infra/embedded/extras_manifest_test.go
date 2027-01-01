@@ -8,8 +8,8 @@ import (
 )
 
 // TestLoadExtrasManifest pins the optional apps manifest: exactly the owner's
-// confirmed set (15 winget + 12 pacman), unique IDs, correct types, and zero
-// personal/business apps (the repo is public).
+// confirmed set (15 winget + 9 pacman + 4 paru), unique IDs, correct types,
+// and zero personal/business apps (the repo is public).
 func TestLoadExtrasManifest(t *testing.T) {
 	repo := NewManifestRepository(envctl.EmbeddedFS, ".")
 	pkgs, err := repo.LoadExtrasPackages()
@@ -34,19 +34,20 @@ func TestLoadExtrasManifest(t *testing.T) {
 		"JAMSoftware.TreeSize.Free":               "winget",
 		"Klocman.BulkCrapUninstaller":             "winget",
 		"CrystalRich.LockHunter":                  "winget",
-		// Arch/CachyOS (pacman)
+		// Arch/CachyOS (pacman: repo; paru: AUR-only, probed 30/11)
 		"brave-origin-bin": "pacman",
 		"obsidian":         "pacman",
 		"onlyoffice-bin":   "pacman",
 		"vlc":              "pacman",
 		"transmission-qt":  "pacman",
 		"picard":           "pacman",
-		"rustdesk-bin":     "pacman",
-		"anydesk-bin":      "pacman",
+		"rustdesk-bin":     "paru",
+		"anydesk-bin":      "paru",
 		"tailscale":        "pacman",
-		"boosteroid":       "pacman",
+		"boosteroid":       "paru",
 		"alacritty":        "pacman",
 		"mpv":              "pacman",
+		"vacuumtube-bin":   "paru",
 	}
 	if len(pkgs) != len(want) {
 		t.Fatalf("expected %d extras packages, got %d", len(want), len(pkgs))
@@ -75,7 +76,7 @@ func TestLoadExtrasManifest(t *testing.T) {
 	}
 
 	// Public-repo hygiene: no business/personal apps may sneak in. RustDesk is
-	// legitimate on CachyOS (pacman); only the Windows winget entry is absent
+	// legitimate on CachyOS via AUR (paru); only the Windows winget entry is absent
 	// by design (no winget package), documented in the manifest header.
 	forbidden := []string{"zscan", "whatsapp", "discord", "spotify", "path of exile", "npcap"}
 	for _, pkg := range pkgs {

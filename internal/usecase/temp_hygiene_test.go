@@ -116,7 +116,6 @@ func TestTempOwner(t *testing.T) {
 	}{
 		{"opencode", tempOwnerScratch},
 		{"opencode-session", tempOwnerScratch},
-		{"commandcode", tempOwnerScratch},
 		{"node-compile-cache", tempOwnerScratch},
 		{"tsx-someuser", tempOwnerScratch},
 		{"zscan-assist-LBbuFs", tempOwnerScratch},

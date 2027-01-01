@@ -15,8 +15,11 @@ Você pode executar etapas específicas conforme sua necessidade:
 # Apenas pacotes do sistema via Winget (VSCode, Windows Terminal, Ripgrep, etc.)
 envctl run winget
 
-# Apenas runtimes gerenciados pelo mise (Node.js LTS)
-envctl run mise
+# Apenas pacotes npm globais (latest, no prefixo %APPDATA%\npm do Node de sistema)
+envctl run npm
+
+# Pré-visualizar o perfil sem alterar nada (steps de escrita são listados e pulados)
+envctl run windows --dry-run
 
 # Perfil completo da workstation (tweaks + debloat + pacotes + shell + skills)
 envctl run windows
@@ -27,7 +30,7 @@ envctl run tweaks
 # Apenas variáveis de ambiente (NODE_PATH, ENVCTL_TEMP) e arquivos de shell
 envctl run shell
 
-# Apenas catálogo de 12 skills do OpenCode/CommandCode
+# Apenas catálogo de 10 skills do OpenCode
 envctl run skills
 
 # Limpeza de acúmulo do OpenCode (cache duplicado, tool-output, scratch >24h)
@@ -51,5 +54,5 @@ Para garantir que scripts autônomos (como Playwright) funcionem a partir de qua
 ### C. Pasta de Scratch Padrão dos Agentes LLM (`ENVCTL_TEMP`)
 Todo arquivo temporário criado por agentes LLM (downloads, builds, extrações, screenshots) deve ir para `C:\temp` — pasta na raiz do disco, sem relação com o OpenCode, facilitando identificação e exclusão. `envctl run cleanup` remove scratch com mais de 24h.
 
-### D. Automação de Browser (MCP chrome-devtools + playwright-cli)
-- O `envctl` provisiona o MCP `chrome-devtools` (`chrome-devtools-mcp`, `enabled: false` — ative por sessão via `/mcp`) para o interativo (o agente escolhe quando usar; 2FA manual e inspeção ao vivo) e o `playwright-cli` (via mise/npm, wrapper `pw`) para automação determinística no shell. Cada um usa seu próprio build de browser — sem conflito com o navegador do usuário.
+### D. Automação de Browser (`pw` + playwright-cli)
+- O `envctl` provisiona o `playwright-cli` (via npm global do Node de sistema) com o wrapper `pw` (hang-safe no Windows, via `~/.local/bin/pw.cjs` + `pw.cmd`) para automação determinística no shell, usando o Chromium próprio do Playwright (`ms-playwright`). O MCP `chrome-devtools` e o Google Chrome do sistema não são mais provisionados (descontinuados em 2027-01-01; navegação pontual usa as ferramentas nativas do OpenCode).

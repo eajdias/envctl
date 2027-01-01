@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# desktop-health-check — port of 12-manutencao/health-check.sh from
+# ambiente-desktop-cachyos (DESKTOP-DN7HVDC, verified 22/11/2026).
+# READ-ONLY. Everything OK = environment healthy.
+# Deployed by `envctl run shell` to ~/.local/bin (executable).
+# Run after any validation reboot: desktop-health-check
+fail=0
+check() { if eval "$2"; then echo "OK   $1"; else echo "FAIL $1"; fail=$((fail+1)); fi }
+check '/tmp tmpfs com cap' 'findmnt /tmp -t tmpfs >/dev/null'
+check '/tmp com folga (>2G livre)' '[ $(df --output=avail -BG /tmp | tail -1 | tr -dc 0-9) -gt 2 ]'
+check 'zram ativo (lz4)' 'swapon --show | grep -q zram && grep -q lz4 /etc/systemd/zram-generator.conf'
+check 'swappiness <=30' '[ $(cat /proc/sys/vm/swappiness) -le 30 ]'
+check 'override udev swappiness=20' 'grep -q '\''SYSCTL{vm.swappiness}="20"'\'' /etc/udev/rules.d/30-zram.rules'
+check 'scx_lavd ativo' 'systemctl is-active --quiet scx_lavd'
+check 'sched_ext enabled' '[ "$(cat /sys/kernel/sched_ext/state 2>/dev/null)" = "enabled" ]'
+check 'ananicy-cpp desabilitado' '! systemctl is-active --quiet ananicy-cpp'
+check 'preload removido' '! pacman -Q preload >/dev/null 2>&1'
+check 'grub-btrfs removido' '! pacman -Q grub-btrfs >/dev/null 2>&1'
+check 'fstrim.timer ativo' 'systemctl is-active --quiet fstrim.timer'
+check 'snapper config root' 'snapper list-configs 2>/dev/null | grep -q root'
+check 'limine-snapper-sync ativo' 'systemctl is-active --quiet limine-snapper-sync'
+check 'plocate-updatedb.timer ativo' 'systemctl is-active --quiet plocate-updatedb.timer'
+check 'sem auto-update (pacman-syu-weekly)' '! ls /etc/systemd/system/pacman-syu-weekly.* >/dev/null 2>&1'
+check 'cachy-update timer desabilitado' '! systemctl --user is-enabled --quiet arch-update.timer 2>/dev/null'
+check 'baloo desligado' '! balooctl6 status 2>/dev/null | grep -qi "running.*true"'
+check 'ufw ativo' 'sudo ufw status 2>/dev/null | grep -q "Status: active"'
+check 'sshd ativo' 'systemctl is-active --quiet sshd'
+check 'chrony sincronizado' 'chronyc tracking 2>/dev/null | grep -q "Leap status.*Normal"'
+check 'DNS Cloudflare' 'resolvectl status 2>/dev/null | grep -q "1.1.1.1"'
+check 'mDNS no nsswitch' 'grep -q "mdns_minimal" /etc/nsswitch.conf'
+check 'vulkan RADV' 'vulkaninfo --summary 2>/dev/null | grep -qi "radeon\|amd"'
+check 'pipewire ativo' 'systemctl --user is-active --quiet pipewire'
+check 'pipewire quantum 512' 'grep -q "quantum.*512" ~/.config/pipewire/pipewire.conf.d/10-quantum.conf 2>/dev/null'
+check 'MANGOHUD global' 'grep -q "MANGOHUD" /etc/environment'
+check 'makepkg drop-in cachyos-perf' 'test -f /etc/makepkg.conf.d/cachyos-perf.conf'
+check 'ccache 20G' 'ccache -p 2>/dev/null | grep -q "20.0 GB"'
+check 'powerprofilesctl OK (performance)' 'powerprofilesctl get 2>/dev/null | grep -qi performance'
+check 'THP madvise no boot' 'sudo grep -q "transparent_hugepage=madvise" /boot/limine.conf'
+check 'Windows no menu limine' 'sudo grep -q "Windows Boot Manager" /boot/limine.conf'
+check 'brave padrao' 'xdg-settings get default-web-browser 2>/dev/null | grep -qi brave'
+check 'steam instalado' 'command -v steam >/dev/null'
+check '/mnt/games ext4' 'findmnt /mnt/games >/dev/null'
+check '/mnt/games registrada no Steam' 'grep -q "/mnt/games" ~/.local/share/Steam/steamapps/libraryfolders.vdf 2>/dev/null'
+check '/mnt/ROMS exfat' 'findmnt /mnt/ROMS >/dev/null'
+check 'fish shell' '[ "$SHELL" = "/usr/bin/fish" ] || command -v fish >/dev/null'
+check 'mise no PATH' 'command -v mise >/dev/null'
+check 'git config usuario' 'git config --global user.name >/dev/null 2>&1'
+check 'opencode instalado' 'command -v opencode >/dev/null'
+check 'repos v2 (sem v3/v4)' '! grep -rq "cachyos-v3\|cachyos-v4" /etc/pacman.conf /etc/pacman.d/ 2>/dev/null'
+check 'sem hypervisor pesado' '! systemctl is-active --quiet libvirtd docker 2>/dev/null'
+if [[ $fail -eq 0 ]]; then echo 'TUDO OK'; else echo "$fail FALHA(S) - ver 12-manutencao ou a pasta da area."; fi
+exit $fail
