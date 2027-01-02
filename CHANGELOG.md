@@ -13,14 +13,16 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.6.1](https://github.com/eajdias/envctl/compare/v2.6.0...v2.6.1) (2027-01-02)
+
 ### Fixed
 
 - **Windows: filhos `powershell.exe` herdam `PSModulePath` do pwsh 7:** ao rodar
   o `envctl` a partir do shell do OpenCode (PowerShell 7), o Windows PowerShell
   5.1 herdava o module path do pwsh 7 (sem
   `Documents\WindowsPowerShell\Modules`), quebrando o `Expand-Archive` do
-  instalador do OpenCode CLI e o `Import-Module` do PSScriptAnalyzer. Todos os
-  invocados de `powershell.exe` agora usam `executil.PowerShellCmd`/`PowerShellEnv`,
+  instalador do OpenCode CLI e o `Import-Module` do PSScriptAnalyzer. Todas as
+  invocações de `powershell.exe` agora usam `executil.PowerShellCmd`/`PowerShellEnv`,
   que removem `PSModulePath` do ambiente filho para o PowerShell 5.1 montar o
   próprio path.
 - **Deteção de Node/Python no Windows não confunde mais shims do mise com o
