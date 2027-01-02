@@ -13,6 +13,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Fixed
+
+- **Node Linux (`run providers`/`run bootstrap`) não instala mais pré-release:** o
+  `nodeLinuxTarballInstaller` pegava a primeira entrada do
+  `nodejs.org/dist/index.json`, que lista os pré-releases primeiro (ex.:
+  `v27.0.0-alpha.0.6.0` antes da linha LTS `v26.x`). Agora filtra versões com
+  `-` (semver pré-release) e escolhe o estável mais recente.
+- **`NpmManager.IsInstalled` no Linux consulta o prefixo `~/.local`:** o probe
+  rodava `npm list -g` sem `--prefix` (árvore `/usr/lib`, root-owned) enquanto o
+  install fixa `--prefix ~/.local`; pacotes instalados como `@taplo/cli` (cujo
+  `taplo --version` imprime a versão mas sai com código 1) apareciam como
+  ausentes no `doctor`.
+
 ## [2.5.0](https://github.com/eajdias/envctl/compare/v2.4.0...v2.5.0) (2027-01-01)
 
 ### Added

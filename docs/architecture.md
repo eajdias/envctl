@@ -71,7 +71,7 @@ Orquestra o fluxo de negócio do provisionador sem acoplamento a implementaçõe
 - **`ProvisionSkillsUseCase`**: Extrai as 10 skills do sistema embutido para o diretório local do OpenCode (`~/.config/opencode/skills/`).
 - **`ProvisionTweaksUseCase`** (`provision_tweaks.go`): Núcleo único Windows11/Debloat — aplica tweaks de registro, Developer Mode e fontes no Windows (ignorado de forma segura em Linux); o stack Debloat usa `CheckBatch` e é opt-in via `run debloat`.
 - **`DoctorAuditUseCase`**: Executa uma bateria de checagens diagnósticas cobrindo todo o ecossistema; a auditoria de performance Linux é somente leitura.
-- **`UpdateUseCase`**: Inventário e atualização das ferramentas gerenciadas (mise/uv), com `--list` (sem rede) e `--dry-run`.
+- **`UpdateUseCase`**: Inventário e atualização das ferramentas gerenciadas (winget/apt, npm, uv), com `--list` (sem rede) e `--dry-run`.
 - **`UIConsoleUseCase`** (`ui_console.go`): sessão do console web — auditoria read-only, check-mode com comandos exatos, janela de undo de 3 s antes de qualquer escrita, restauração de `.bak.*` e despacho para os mesmos usecases de `run <subsistema>`.
 
 ### 3. Camada de Infraestrutura (`internal/infra`)
@@ -80,8 +80,9 @@ Implementa os adaptadores para os sistemas operacionais e ferramentas CLI:
 - **Gerenciadores de Pacotes Concretos**:
   - `WingetManager`: `winget.exe install --exact --id ... --silent --accept-package-agreements`
   - `AptManager`: `apt-get install -y --no-install-recommends ...`
-  - `MiseManager`: `mise install ...` (runtimes + ferramentas via backends, ex.: `npm:<pkg>`)
+  - `NpmManager`: `npm install -g --prefix ~/.local ...` no Linux (prefixo default da distro é root-owned) e prefixo padrão no Windows
   - `PipManager`: uv-only — `uv tool install ...` (ferramentas, env isolado) / `uv pip install --system ...` (bibliotecas; o próprio uv recusa em hosts PEP 668, sem override)
+  - (não existe mais `MiseManager`: o `mise` é apenas binário para pinagem por projeto — `.mise.toml`; runtimes globais ficam com winget/pacman/tarball oficial/uv, ADR 0012)
 - **Filesystem Atômico**: Cria backups com formato `.bak.YYYYMMDD-HHMMSS` antes de modificar qualquer arquivo existente em disco caso o hash SHA-256 do conteúdo tenha divergido.
 
 ### 4. Camada de Apresentação & UI (`internal/ui/cli` + `internal/infra/uiweb`)

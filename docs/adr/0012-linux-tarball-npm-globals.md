@@ -18,7 +18,10 @@ Node LTS pinado contra a preferência por latest).
 - Node global no Linux = **tarball oficial latest** descompactado em
   `~/.local` (bin/lib do tarball caem no prefixo; `~/.local/bin` já é
   ToolchainDirs). O mesmo script roda na Fase 0 (providers) e no bootstrap,
-  como já acontecia com o instalador do `browse`.
+  como já acontecia com o instalador do `browse`. "Latest" significa a versão
+  **estável** mais recente: o `index.json` da nodejs.org lista os pré-releases
+  primeiro (ex.: `v27.0.0-alpha.*` antes da linha LTS) e entradas com `-` são
+  ignoradas na seleção.
 - Go global no Linux = **tarball oficial latest** em `~/.local/go`
   (`~/.local/go/bin` entra no ToolchainDirs).
 - Globals npm = `type: npm` também no Linux; o `NpmManager` pina

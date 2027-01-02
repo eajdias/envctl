@@ -142,12 +142,42 @@ func (n *NpmManager) IsInstalled(ctx context.Context, pkg entity.Package) (bool,
 			return true, out, nil
 		}
 	}
-	cmd := executil.ExecTool(ctx, "npm", "list", "-g", "--depth=0", pkg.ID)
-	out, err := cmd.CombinedOutput()
-	if err == nil && npmGlobalInstalled(string(out), pkg.ID) {
-		return true, "installed globally via npm", nil
+	if out, ok := npmGlobalListHas(ctx, runtime.GOOS, "", pkg.ID); ok {
+		return true, out, nil
+	}
+	// On Linux Install pins --prefix ~/.local (distro npm's default prefix is
+	// root-owned), so the probe must inspect the same prefix. Without this a
+	// package whose CheckCommand exits non-zero (taplo --version prints the
+	// version but exits 1) is reported missing even though it is installed.
+	if runtime.GOOS != "windows" {
+		if prefix, err := npmUserLocalPrefix(); err == nil {
+			if out, ok := npmGlobalListHas(ctx, runtime.GOOS, prefix, pkg.ID); ok {
+				return true, out, nil
+			}
+		}
 	}
 	return false, "", nil
+}
+
+// npmGlobalListHas runs `npm list -g [--prefix <prefix>] --depth=0 <id>` and
+// reports the package when npm's tree carries id@<version>.
+func npmGlobalListHas(ctx context.Context, goos, prefix, id string) (string, bool) {
+	cmd := executil.ExecTool(ctx, "npm", npmListArgs(goos, prefix, id)...)
+	out, err := cmd.CombinedOutput()
+	if err == nil && npmGlobalInstalled(string(out), id) {
+		return "installed globally via npm", true
+	}
+	return "", false
+}
+
+// npmListArgs builds the argv probing global npm packages, honouring the same
+// user-local prefix rule as npmInstallArgs.
+func npmListArgs(goos, prefix, id string) []string {
+	args := []string{"list", "-g"}
+	if goos != "windows" && prefix != "" {
+		args = append(args, "--prefix", prefix)
+	}
+	return append(args, "--depth=0", id)
 }
 
 func (n *NpmManager) Install(ctx context.Context, pkg entity.Package) error {
