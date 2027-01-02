@@ -63,5 +63,5 @@ Todo arquivo temporário criado por agentes LLM (downloads, builds, extrações,
 - Na UI (`--ui`), a aba **debloat & otimizações** detecta o Windows e apresenta
   essas opções + tweaks + limpeza, com check-mode e avisos de risco.
 
-### E. Automação de Browser (`pw` + playwright-cli)
-- O `envctl` provisiona o `playwright-cli` (via npm global do Node de sistema) com o wrapper `pw` (hang-safe no Windows, via `~/.local/bin/pw.cjs` + `pw.cmd`) para automação determinística no shell, usando o Chromium próprio do Playwright (`ms-playwright`). O MCP `chrome-devtools` e o Google Chrome do sistema não são mais provisionados (descontinuados em 2027-01-01; navegação pontual usa as ferramentas nativas do OpenCode).
+### E. Automação de Browser (`playwright-cli`)
+- O `envctl` provisiona o `playwright-cli` (via npm global do Node de sistema) para automação determinística no shell, usando o Chromium próprio do Playwright (`ms-playwright`). O wrapper `pw` foi removido em 2027-01-02: o shell do OpenCode atual drena os pipes após o exit (`anomalyco/opencode#46085`), então o `playwright-cli` roda direto sem travar (upstream `microsoft/playwright#41530` segue sem fix). Em shells/CI fora do OpenCode que ainda esperem EOF de pipes herdados, o hang pode persistir. O MCP `chrome-devtools` e o Google Chrome do sistema não são mais provisionados (descontinuados em 2027-01-01; navegação pontual usa as ferramentas nativas do OpenCode).

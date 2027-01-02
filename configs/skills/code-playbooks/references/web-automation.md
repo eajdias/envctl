@@ -2,7 +2,7 @@
 
 ## Duas ferramentas, dois usos
 
-| | MCP de browser | CLI de browser (`pw`) |
+| | MCP de browser | CLI de browser (`playwright-cli`) |
 |---|---|---|
 | Uso | sessão **interativa** com login/2FA | automação **determinística** em shell |
 | Estado | precisa de GUI e atenção humana | headless, repetível, barato em token |

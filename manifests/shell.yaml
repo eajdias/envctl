@@ -110,26 +110,6 @@ config_files:
     category: "runtimes"
     merge: json_deps
 
-  - id: pw_wrapper
-    description: "pw hang-safe playwright-cli runner (node wrapper; detached+unref avoids Windows Job Object hang)"
-    source: "configs/bin/pw.cjs"
-    destination: "~/.local/bin/pw.cjs"
-    strict_acl: false
-
-  - id: pw_wrapper_cmd
-    description: "pw launcher shim for cmd.exe (forwards to node pw.cjs)"
-    source: "configs/bin/pw.cmd"
-    destination: "~/.local/bin/pw.cmd"
-    strict_acl: false
-    os_values:
-      windows: {}
-      "arch,cachyos,debian,ubuntu":
-        id: pw_wrapper_sh
-        description: "pw launcher shim for POSIX shells (forwards to node pw.cjs)"
-        source: "configs/bin/pw"
-        destination: "~/.local/bin/pw"
-        executable: "true"
-
   - id: desktop_health_check
     description: "Desktop health baseline (port of ambiente-desktop-cachyos 12-manutencao/health-check.sh, read-only; run after validation reboots)"
     source: "configs/bin/desktop-health-check"
@@ -363,10 +343,24 @@ directories:
 
 cleanup:
   - id: stale_pw_ps1
-    description: "Remove legacy pw.ps1 wrapper (superseded by node pw.cjs — ps1/cmd shells hang on the daemon Job Object)"
+    description: "Remove legacy pw.ps1 wrapper (pw wrapper removed entirely)"
     path: "~/.local/bin/pw.ps1"
     category: "scripts"
     os: windows
+  - id: stale_pw_wrapper
+    description: "Remove pw playwright-cli wrapper (obsolete: OpenCode bounds post-exit pipe drain; upstream playwright-cli #41530 unfixed)"
+    path: "~/.local/bin/pw.cjs"
+    category: "scripts"
+  - id: stale_pw_launcher
+    description: "Remove pw launcher shim for POSIX shells (pw wrapper removed)"
+    path: "~/.local/bin/pw"
+    category: "scripts"
+    os_values:
+      all: {}
+      windows:
+        id: stale_pw_launcher_cmd
+        description: "Remove pw launcher shim for cmd.exe (pw wrapper removed)"
+        path: "~/.local/bin/pw.cmd"
   - id: stale_opencode_jsonc
     description: "Remove stale opencode.jsonc (standardized on opencode.json)"
     path: "~/.config/opencode/opencode.jsonc"

@@ -52,28 +52,21 @@ func (uc *DoctorAuditUseCase) auditEnvPackages(ctx context.Context, addDiag func
 }
 
 // 9. Audit Browser & Playwright
-// 9.1 Playwright bundled Chromium + pw wrapper: deterministic automation
-// (`playwright-cli` via `pw`) runs on the bundled build, so verify at least
-// one usable binary exists under the playwright cache
-// (%LOCALAPPDATA%\ms-playwright on Windows, ~/.cache/ms-playwright on
-// POSIX), plus the provisioned wrapper itself. Google Chrome and the
-// chrome-devtools MCP are no longer provisioned (removed 2027-01-01).
+// 9.1 Playwright bundled Chromium: deterministic automation (`playwright-cli`)
+// runs on the bundled build, so verify at least one usable binary exists under
+// the playwright cache (%LOCALAPPDATA%\ms-playwright on Windows,
+// ~/.cache/ms-playwright on POSIX). Google Chrome and the chrome-devtools MCP
+// are no longer provisioned (removed 2027-01-01).
 func (uc *DoctorAuditUseCase) auditBrowserStack(addDiag func(entity.Diagnostic)) {
 	browserCacheDir := ""
-	pwWrapper := ""
 	if runtime.GOOS == "windows" {
 		if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
 			browserCacheDir = filepath.Join(localAppData, "ms-playwright")
-		}
-		//nolint:errcheck // an unresolvable home yields an empty path and the check below is skipped.
-		if homeDir, _ := uc.fsManager.ExpandUserPath("~"); homeDir != "" {
-			pwWrapper = filepath.Join(homeDir, ".local", "bin", "pw.cjs")
 		}
 	} else {
 		//nolint:errcheck // an unresolvable home yields an empty path and the check below is skipped.
 		if homeDir, _ := uc.fsManager.ExpandUserPath("~"); homeDir != "" {
 			browserCacheDir = filepath.Join(homeDir, ".cache", "ms-playwright")
-			pwWrapper = filepath.Join(homeDir, ".local", "bin", "pw.cjs")
 		}
 	}
 	if browserCacheDir != "" {
@@ -102,31 +95,6 @@ func (uc *DoctorAuditUseCase) auditBrowserStack(addDiag func(entity.Diagnostic))
 				"Playwright Chromium",
 				fmt.Sprintf("No bundled Chromium in %s — playwright-cli cannot launch a browser", browserCacheDir),
 				hint,
-			))
-		}
-	}
-
-	// 9.3 Audit pw wrapper: the hang-safe runner must be provisioned, or
-	// agents fall back to raw playwright-cli and hang on Windows.
-	if pwWrapper == "" {
-		//nolint:errcheck // an unresolvable home yields an empty path and the check below is skipped.
-		if homeDir, _ := uc.fsManager.ExpandUserPath("~"); homeDir != "" {
-			pwWrapper = filepath.Join(homeDir, ".local", "bin", "pw.cjs")
-		}
-	}
-	if pwWrapper != "" {
-		if uc.fsManager.Exists(pwWrapper) {
-			addDiag(entity.OK(
-				"Browser",
-				"pw wrapper",
-				fmt.Sprintf("Hang-safe runner present at %s", pwWrapper),
-			))
-		} else {
-			addDiag(entity.Warn(
-				"Browser",
-				"pw wrapper",
-				"pw wrapper missing — agents have no hang-safe playwright-cli path on Windows",
-				"run 'envctl run shell' to provision ~/.local/bin/pw.cjs",
 			))
 		}
 	}
