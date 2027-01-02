@@ -181,16 +181,17 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 				continue
 			}
 			found := false
-			if t.name == "fzf" {
+			switch t.name {
+			case "fzf":
 				found = fzfHasWalker(fzfVersion)
-			} else if t.name == "playwright-chromium" {
+			case "playwright-chromium":
 				// Not a PATH binary: the bundled build lives under
 				// ~/.cache/ms-playwright (see the Browser/Playwright
 				// Chromium check). Mirror that logic here so both
 				// diagnostics agree — including the Linux shared-library
 				// check (a downloaded browser without OS libs cannot launch).
 				found, _ = playwrightChromiumUsable(playwrightBrowserCacheDir(userHomeDir))
-			} else {
+			default:
 				found = func() bool {
 					//nolint:gosec // G204: t.name is a manifest-declared tool name, not user input.
 					c := exec.CommandContext(ctx, "bash", "-lc", "command -v "+t.name+" >/dev/null 2>&1")
