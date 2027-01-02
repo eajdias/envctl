@@ -13,6 +13,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.6.0](https://github.com/eajdias/envctl/compare/v2.5.1...v2.6.0) (2027-01-02)
+
 ### Removed
 
 - **Wrapper `pw` removido (`configs/bin/pw*`, `pw_wrapper*` no `shell.yaml`):**
