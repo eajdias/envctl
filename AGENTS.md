@@ -29,8 +29,8 @@ Key entry points: `internal/ui/cli/` (cobra commands `run`, `doctor`,
   the latest system Node via winget (`OpenJS.NodeJS`) and npm globals live in
   `%APPDATA%\npm` (`type: npm`); mise there is per-project pinning only, never
   a global `mise use -g` (ADR 0011). On Linux the default Node is the latest
-  official tarball into `~/.local` (ADR 0012); no OS provisions global
-  runtimes through mise anymore.
+  stable official tarball into `~/.local` (pre-releases from `index.json` are
+  skipped; ADR 0012); no OS provisions global runtimes through mise anymore.
   It updates what mise
   owns and keeps OS-owned binaries authoritative: on Arch, stale envctl user-local
   copies are archived and pacman remains the owner; a second copy under

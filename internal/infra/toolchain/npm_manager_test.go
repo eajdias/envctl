@@ -43,6 +43,31 @@ func TestNpmInstallArgs(t *testing.T) {
 	}
 }
 
+// IsInstalled probes the same user-local prefix Install uses on Linux; without
+// --prefix the probe read the root-owned /usr/lib tree and reported packages
+// like @taplo/cli as missing even after a successful install.
+func TestNpmListArgs(t *testing.T) {
+	cases := []struct {
+		name   string
+		id     string
+		goos   string
+		prefix string
+		want   []string
+	}{
+		{"windows default prefix", "typescript", "windows", "", []string{"list", "-g", "--depth=0", "typescript"}},
+		{"windows ignores prefix", "typescript", "windows", `C:\whatever`, []string{"list", "-g", "--depth=0", "typescript"}},
+		{"linux user-local prefix", "@taplo/cli", "linux", "/home/u/.local", []string{"list", "-g", "--prefix", "/home/u/.local", "--depth=0", "@taplo/cli"}},
+		{"linux without prefix", "prettier", "linux", "", []string{"list", "-g", "--depth=0", "prettier"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := npmListArgs(tc.goos, tc.prefix, tc.id); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("npmListArgs(%q, %q, %q) = %v, want %v", tc.goos, tc.prefix, tc.id, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestNpmGlobalInstalled(t *testing.T) {
 	out := "C:\\Users\\u\\AppData\\Roaming\\npm\n" +
 		"├── @playwright/cli@1.50.0\n" +

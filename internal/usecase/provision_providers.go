@@ -22,8 +22,9 @@ import (
 //
 // Policy per tool, learned from the machines this runs on: every provider
 // here ships its own installer (official zip/script, refreshed within its
-// major). Node is the system runtime: winget latest on Windows, mise's
-// manifest pin on Linux, pacman on Arch. A binary owned by the OS is
+// major). Node is the system runtime: winget latest on Windows, the latest
+// stable official tarball into ~/.local on Linux (ADR 0012), pacman on Arch
+// (mise is per-project pinning only). A binary owned by the OS is
 // authoritative: on Arch, an envctl-owned user copy is archived so pacman keeps
 // ownership; on Ubuntu/Debian, a legacy system v1 is the one deliberate
 // exception because it cannot load the V2-native config.
@@ -139,14 +140,20 @@ curl -fsSL https://opencode.ai/v2/install | bash`
 // the lines the legacy shell installer wrote.
 const openCodePathDir = "$HOME/.opencode/bin"
 
-// nodeLinuxTarballInstaller installs the latest official Node into ~/.local
-// (the tarball's bin/lib layout lands under the prefix), so node/npm resolve
-// from ~/.local/bin — already a ToolchainDirs entry. Mirrored by the Linux
-// bootstrap step, same as the browse installer pair.
+// nodeVersionSelector turns nodejs.org/dist/index.json (newest first) into the
+// newest stable version. Pre-releases carry a semver "-" (for example
+// v27.0.0-alpha.0.6.0, which the index lists before the v26 LTS line) and must
+// never become the default Node just because they are the newest entry.
+const nodeVersionSelector = `sed -n 's/.*"version":"v\([0-9][^"]*\)".*/\1/p' | grep -m1 -v -- '-'`
+
+// nodeLinuxTarballInstaller installs the latest stable official Node into
+// ~/.local (the tarball's bin/lib layout lands under the prefix), so node/npm
+// resolve from ~/.local/bin — already a ToolchainDirs entry. Mirrored by the
+// Linux bootstrap step, same as the browse installer pair.
 const nodeLinuxTarballInstaller = `set -e
 ARCH=$(uname -m); case "$ARCH" in x86_64|amd64) NODE_ARCH=x64;; aarch64|arm64) NODE_ARCH=arm64;; *) echo "Unsupported arch: $ARCH"; exit 1;; esac
-VER=$(curl -fsSL https://nodejs.org/dist/index.json | sed -n 's/.*"version":"v\([0-9][^"]*\)".*/\1/p' | head -1)
-[ -n "$VER" ] || { echo "could not resolve the latest Node version"; exit 1; }
+VER=$(curl -fsSL https://nodejs.org/dist/index.json | ` + nodeVersionSelector + `)
+[ -n "$VER" ] || { echo "could not resolve the latest stable Node version"; exit 1; }
 curl -fsSL "https://nodejs.org/dist/v${VER}/node-v${VER}-linux-${NODE_ARCH}.tar.gz" -o /tmp/envctl-node.tgz
 mkdir -p "$HOME/.local"
 tar -xzf /tmp/envctl-node.tgz -C "$HOME/.local" --strip-components=1

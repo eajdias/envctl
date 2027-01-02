@@ -13,6 +13,34 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.5.1](https://github.com/eajdias/envctl/compare/v2.5.0...v2.5.1) (2027-01-02)
+
+### Fixed
+
+- **Node Linux (`run providers`/`run bootstrap`) não instala mais pré-release:** o
+  `nodeLinuxTarballInstaller` pegava a primeira entrada do
+  `nodejs.org/dist/index.json`, que lista os pré-releases primeiro (ex.:
+  `v27.0.0-alpha.0.6.0` antes da linha LTS `v26.x`). Agora filtra versões com
+  `-` (semver pré-release) e escolhe o estável mais recente.
+- **`NpmManager.IsInstalled` no Linux consulta o prefixo `~/.local`:** o probe
+  rodava `npm list -g` sem `--prefix` (árvore `/usr/lib`, root-owned) enquanto o
+  install fixa `--prefix ~/.local`; pacotes instalados como `@taplo/cli` (cujo
+  `taplo --version` imprime a versão mas sai com código 1) apareciam como
+  ausentes no `doctor`.
+- **Playwright Chromium provisionado com dependências de sistema (`run vps`):**
+  novo passo após os pacotes instala `playwright-cli install-browser chromium
+  --with-deps` em Debian/Ubuntu quando o Chromium está ausente **ou** quando o
+  `ldd` acusa bibliotecas de sistema faltando (libatk, libgbm, libcups,
+  libasound, libcairo, libpango, libX*…). O `doctor` agora valida a
+  carregabilidade via `ldd` (não só a pasta em `~/.cache/ms-playwright`) e o
+  hint de correção passou a ser `playwright-cli install-browser chromium
+  --with-deps` (sem `bunx`).
+- **`pw` (`configs/bin/pw.cjs`) no Linux/macOS repassa o output real:** em
+  POSIX o wrapper agora executa `playwright-cli` de forma síncrona e herda
+  stdin/stdout/stderr (snapshots, `eval`, erros), em vez de destacar em
+  background e imprimir apenas `playwright-cli list`; o caminho
+  detached+poll continua exclusivo do Windows (Job Object).
+
 ## [2.5.0](https://github.com/eajdias/envctl/compare/v2.4.0...v2.5.0) (2027-01-01)
 
 ### Added

@@ -10,12 +10,12 @@
  * though the snapshot output is correct (microsoft/playwright#41530,
  * opencode#24731, both closed as not planned, no upstream fix).
  *
- * This wrapper uses the ONLY pattern verified to return on Windows
+ * On Windows this wrapper uses the ONLY pattern verified to return
  * (empirical matrix, 2026-09-17): spawn DETACHED + unref, then poll
  * `playwright-cli list` for session appearance. Synchronous waits
  * (execFileSync / spawn attached + waitForExit) HANG even though the
- * browser work completes. Linux/macOS are unaffected (detached+unref
- * detaches for real there) but the wrapper works identically everywhere.
+ * browser work completes. Linux/macOS are unaffected, so there pw runs
+ * `playwright-cli` synchronously and forwards its real stdout/stderr.
  *
  * USAGE
  *   pw [--timeout <seconds>] <playwright-cli args...>   (default 120s)
@@ -31,7 +31,7 @@
  */
 'use strict';
 
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -107,6 +107,20 @@ async function main() {
   if (!forward.length) {
     process.stderr.write('Usage: pw [--timeout <seconds>] <playwright-cli args...>\n');
     process.exitCode = 2;
+    return;
+  }
+  // Linux/macOS have no Windows Job Object to inherit: playwright-cli runs
+  // synchronously and safely, so hand the terminal straight to it and keep its
+  // real output (snapshots, eval results, errors). The detached+poll path
+  // below exists only for the Windows Job Object hang and swallows output.
+  if (process.platform !== 'win32') {
+    const res = spawnSync('playwright-cli', forward, { stdio: 'inherit' });
+    if (res.error) {
+      process.stderr.write(`pw: ${res.error.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    process.exitCode = typeof res.status === 'number' ? res.status : 1;
     return;
   }
   const verb = forward[0];
