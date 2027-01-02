@@ -13,6 +13,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [2.5.1](https://github.com/eajdias/envctl/compare/v2.5.0...v2.5.1) (2027-01-02)
+
 ### Fixed
 
 - **Node Linux (`run providers`/`run bootstrap`) não instala mais pré-release:** o
