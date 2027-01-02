@@ -27,8 +27,14 @@ func TestWindowsPackagesUseWingetNodeAndNpmGlobals(t *testing.T) {
 		switch {
 		case p.Type == entity.PackageTypeWinget && p.ID == "OpenJS.NodeJS":
 			hasNode = true
+			if p.CheckCommand != "" {
+				t.Errorf("OpenJS.NodeJS has check_command %q; a mise shim can satisfy it and hide the missing winget package", p.CheckCommand)
+			}
 		case p.Type == entity.PackageTypeWinget && strings.HasPrefix(p.ID, "Python.Python."):
 			hasPython = true
+			if p.CheckCommand != "" {
+				t.Errorf("%s has check_command %q; a mise shim can satisfy it and hide the missing winget package", p.ID, p.CheckCommand)
+			}
 		case p.Type == entity.PackageTypeNpm && p.ID == "typescript":
 			hasTypeScript = true
 		case p.Type == entity.PackageTypeNpm && p.ID == "@playwright/cli":

@@ -13,6 +13,41 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Fixed
+
+- **Windows: filhos `powershell.exe` herdam `PSModulePath` do pwsh 7:** ao rodar
+  o `envctl` a partir do shell do OpenCode (PowerShell 7), o Windows PowerShell
+  5.1 herdava o module path do pwsh 7 (sem
+  `Documents\WindowsPowerShell\Modules`), quebrando o `Expand-Archive` do
+  instalador do OpenCode CLI e o `Import-Module` do PSScriptAnalyzer. Todos os
+  invocados de `powershell.exe` agora usam `executil.PowerShellCmd`/`PowerShellEnv`,
+  que removem `PSModulePath` do ambiente filho para o PowerShell 5.1 montar o
+  próprio path.
+- **Deteção de Node/Python no Windows não confunde mais shims do mise com o
+  pacote winget:** `OpenJS.NodeJS` e `Python.Python.3.15` não usam mais
+  `check_command` (`node -v`/`python --version`); a presença vem do banco do
+  winget. `ensureSystemNodeRuntime` garante o pacote `OpenJS.NodeJS` em vez de
+  aceitar qualquer `node` no PATH — evita que `node` do mise esconda o Node de
+  sistema e mande os globals npm para o prefixo do mise em vez de
+  `%APPDATA%\npm`.
+- **winget em shell elevado:** o `Install` passa `--scope machine` quando o
+  processo está elevado, evitando o erro `0x8a15007d` em pacotes portable/user
+  scope (Bun, dust, hyperfine, shellcheck, shfmt, hadolint, golangci-lint).
+- **`run windows`/`run all` provisiona o Chromium do Playwright:** novo passo
+  após o `shell` chama `EnsurePlaywrightBrowser`; no Windows ele usa
+  `playwright-cli` nativo (sem `bash -lc`) com `RefreshWindowsPath`, e o
+  `playwright-cli install-browser chromium` deixa o browser próprio em
+  `%LOCALAPPDATA%\ms-playwright`.
+- **`PipManager.IsInstalled` no fallback `python -m pip show`:** comparação de
+  nome ficou case-insensitive (`pyyaml` vs `Name: PyYAML`), evitando WARN falso
+  de PyYAML já instalado.
+- **Libs `pip` do Windows instalam no Python do sistema:** as entradas `pyyaml`,
+  `requests`, `openpyxl`, `beautifulsoup4`, `pypdf` e `lxml` foram movidas para
+  depois de `Python.Python.3.15` no manifesto; antes rodavam antes do runtime
+  winget e o `uv pip install --system` caía no Python do mise/uv.
+- **`npmGlobalInstalled` aceita a árvore ASCII do npm 11 (`\`--`):** o trim
+  agora remove também `-`, corrigindo o WARN falso de `@taplo/cli` instalado.
+
 ## [2.6.0](https://github.com/eajdias/envctl/compare/v2.5.1...v2.6.0) (2027-01-02)
 
 ### Removed

@@ -24,3 +24,13 @@ func TestIsPipLibrary(t *testing.T) {
 		}
 	}
 }
+
+func TestPipShowHasPackageCaseInsensitive(t *testing.T) {
+	out := "Name: PyYAML\nVersion: 6.0.5\n"
+	if !pipShowHasPackage(out, "pyyaml") {
+		t.Error("pipShowHasPackage did not match PyYAML for manifest id pyyaml")
+	}
+	if pipShowHasPackage("Name: requests\n", "pyyaml") {
+		t.Error("pipShowHasPackage matched the wrong package")
+	}
+}

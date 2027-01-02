@@ -318,22 +318,36 @@ func (uc *ProvisionProvidersUseCase) ensureLinuxNodeRuntime(ctx context.Context,
 		"Run 'envctl run bootstrap' to verify the Node install")
 }
 
-// ensureSystemNodeRuntime installs the latest system Node via winget when no
-// node resolves. Runs before the providers because the browse installer
+// ensureSystemNodeRuntime guarantees the latest system Node from winget
+// (OpenJS.NodeJS). It runs before the providers because the browse installer
 // shells out to npm; the winget manager refreshes this process's PATH after
 // installing, so the very next steps already see node/npm by bare name.
+//
+// Presence is checked against the winget package, not bare `node`: a mise
+// shim can make `node -v` succeed while system Node is absent, which would
+// send global npm installs to mise's prefix (%APPDATA%\npm stays empty).
 func (uc *ProvisionProvidersUseCase) ensureSystemNodeRuntime(ctx context.Context, add func(entity.DiagnosticStatus, string, string, string)) {
-	if installedVersion(ctx, "node") != "" {
-		return
-	}
 	mgr, ok := uc.managers[entity.PackageTypeWinget]
 	if !ok || !mgr.IsAvailable(ctx) {
 		add(entity.DiagWarning, "Node runtime", "node not found and winget is unavailable to install it",
 			"Run 'envctl run winget' to install OpenJS.NodeJS")
 		return
 	}
+	pkg := entity.Package{ID: "OpenJS.NodeJS", Type: entity.PackageTypeWinget}
+	if installed, _, err := mgr.IsInstalled(ctx, pkg); err == nil && installed {
+		if installedVersion(ctx, "node") != "" {
+			return
+		}
+		executil.RefreshWindowsPath(ctx)
+		if installedVersion(ctx, "node") != "" {
+			return
+		}
+		add(entity.DiagWarning, "Node runtime", "OpenJS.NodeJS is installed via winget but node does not resolve on PATH",
+			"Open a new shell, then run 'envctl run providers' again")
+		return
+	}
 	uc.logInfo("Providers: installing the latest Node.js via winget (OpenJS.NodeJS)")
-	if err := mgr.Install(ctx, entity.Package{ID: "OpenJS.NodeJS", Type: entity.PackageTypeWinget}); err != nil {
+	if err := mgr.Install(ctx, pkg); err != nil {
 		add(entity.DiagWarning, "Node runtime", fmt.Sprintf("winget install OpenJS.NodeJS failed: %v", err),
 			"Run 'envctl run winget' to install OpenJS.NodeJS")
 		return
@@ -441,7 +455,7 @@ func (uc *ProvisionProvidersUseCase) installStandaloneProvider(ctx context.Conte
 	if runtime.GOOS == "windows" && tool.windowsInstaller != "" {
 		uc.logInfo("Providers: installing %s", tool.name)
 		//nolint:gosec // G204: command/args come from the local provider table, not user input.
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", tool.windowsInstaller)
+		cmd := executil.PowerShellCmd(ctx, tool.windowsInstaller)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			add(entity.DiagWarning, tool.name, fmt.Sprintf("installer failed: %v (%s)", err, strings.TrimSpace(string(out))),
 				"Run the Windows installer manually (see docs/os-and-agent-matrix.md Fase 0)")

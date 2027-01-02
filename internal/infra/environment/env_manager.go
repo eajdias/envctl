@@ -36,6 +36,7 @@ func (e *WindowsEnvManager) GetEnvVar(scope, name string) (string, error) {
 	}
 	psCmd := fmt.Sprintf("[System.Environment]::GetEnvironmentVariable('%s', '%s')", executil.PSQuote(name), executil.PSQuote(scope))
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", psCmd)
+	cmd.Env = executil.PowerShellEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", err
@@ -53,6 +54,7 @@ func (e *WindowsEnvManager) SetEnvVar(scope, name, value string) error {
 	}
 	psCmd := fmt.Sprintf("[System.Environment]::SetEnvironmentVariable('%s', '%s', '%s')", executil.PSQuote(name), executil.PSQuote(value), executil.PSQuote(scope))
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", psCmd)
+	cmd.Env = executil.PowerShellEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to set env var %s=%s (%s): %s (%w)", name, value, scope, string(out), err)

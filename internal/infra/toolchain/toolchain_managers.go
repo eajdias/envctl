@@ -59,10 +59,16 @@ func (p *PipManager) IsInstalled(ctx context.Context, pkg entity.Package) (bool,
 	// #nosec G204 -- pkg.ID comes from the embedded manifest, never from user input.
 	cmd := exec.CommandContext(ctx, pipPythonBin(), "-m", "pip", "show", pkg.ID)
 	out, err := cmd.CombinedOutput()
-	if err == nil && strings.Contains(string(out), "Name: "+pkg.ID) {
+	if err == nil && pipShowHasPackage(string(out), pkg.ID) {
 		return true, "installed via pip", nil
 	}
 	return false, "", nil
+}
+
+// pipShowHasPackage matches `pip show` output case-insensitively: manifest IDs
+// are lowercase (pyyaml) while package metadata may be cased (Name: PyYAML).
+func pipShowHasPackage(out, id string) bool {
+	return strings.Contains(strings.ToLower(out), "name: "+strings.ToLower(id))
 }
 
 func (p *PipManager) Install(ctx context.Context, pkg entity.Package) error {
@@ -239,7 +245,9 @@ func npmInstallArgs(id, goos, prefix string) []string {
 // ("@foo/prettier@1") never satisfies a bare "prettier" probe.
 func npmGlobalInstalled(out, id string) bool {
 	for _, line := range strings.Split(out, "\n") {
-		trimmed := strings.TrimLeft(strings.TrimSpace(line), "├└│─+` ")
+		// Strip tree glyphs from both npm's Unicode tree (├──/└──/│) and the
+		// legacy ASCII fallback (`-- / +--). npm 11 on Windows emits `--.
+		trimmed := strings.TrimLeft(strings.TrimSpace(line), "├└│─+`- ")
 		if strings.HasPrefix(trimmed, id+"@") {
 			return true
 		}

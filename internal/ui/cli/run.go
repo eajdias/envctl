@@ -441,6 +441,10 @@ func runWindowsProfile() {
 			runShellProvisioning()
 			return nil
 		}, false},
+		{"Provisioning Playwright Chromium (browser)", func() error {
+			runPlaywrightBrowserProvisioning()
+			return nil
+		}, false},
 		{"Provisioning Agent Skills (OpenCode)", func() error {
 			runSkillsProvisioning()
 			return nil

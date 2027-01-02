@@ -92,4 +92,8 @@ func TestNpmGlobalInstalled(t *testing.T) {
 	if npmGlobalInstalled("", "prettier") {
 		t.Error("empty output reported installed")
 	}
+	// npm 11 on Windows uses the ASCII tree marker `-- instead of ├──/└──.
+	if !npmGlobalInstalled("`-- @taplo/cli@0.7.0\n", "@taplo/cli") {
+		t.Error("ASCII npm tree marker did not match scoped package")
+	}
 }
