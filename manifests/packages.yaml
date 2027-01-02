@@ -109,48 +109,6 @@ packages:
     category: cli-tools
     check_command: bun --version
 
-  - id: pyyaml
-    name: PyYAML (YAML parsing for python agent scripts)
-    type: pip
-    os: windows
-    category: cli-tools
-    check_command: py -m pip show pyyaml
-
-  - id: requests
-    name: requests (HTTP client for python agent scripts)
-    type: pip
-    os: windows
-    category: cli-tools
-    check_command: py -m pip show requests
-
-  - id: openpyxl
-    name: openpyxl (Excel xlsx read/write for python agent scripts)
-    type: pip
-    os: windows
-    category: cli-tools
-    check_command: py -m pip show openpyxl
-
-  - id: beautifulsoup4
-    name: beautifulsoup4 (HTML parsing for python agent scripts)
-    type: pip
-    os: windows
-    category: cli-tools
-    check_command: py -m pip show beautifulsoup4
-
-  - id: pypdf
-    name: pypdf (PDF text extraction for python agent scripts)
-    type: pip
-    os: windows
-    category: cli-tools
-    check_command: py -m pip show pypdf
-
-  - id: lxml
-    name: lxml (fast XML/HTML parsing for python agent scripts)
-    type: pip
-    os: windows
-    category: cli-tools
-    check_command: py -m pip show lxml
-
   - id: jqlang.jq
     name: jq (JSON processor for CLI/agent pipelines)
     type: winget
@@ -217,19 +175,66 @@ packages:
     category: runtimes
     check_command: go version
 
+  # Node/Python intentionally have no check_command: a mise shim on PATH would
+  # satisfy `node -v`/`python --version` while the winget package is absent,
+  # leaving global npm/Python installs in the wrong prefix. Presence must come
+  # from winget's package database.
   - id: OpenJS.NodeJS
     name: Node.js (latest, via winget; npm globals in %APPDATA%\npm)
     type: winget
     os: windows
     category: runtimes
-    check_command: node -v
 
   - id: Python.Python.3.15
     name: Python 3.15 Runtime (latest minor via winget)
     type: winget
     os: windows
     category: runtimes
-    check_command: python --version
+
+  # Windows Python helper libs live in the system Python (winget above), so
+  # they must come AFTER Python.Python.3.15: uv pip install --system resolves
+  # python from PATH and would otherwise install into a mise/uv-managed Python.
+  - id: pyyaml
+    name: PyYAML (YAML parsing for python agent scripts)
+    type: pip
+    os: windows
+    category: cli-tools
+    check_command: py -m pip show pyyaml
+
+  - id: requests
+    name: requests (HTTP client for python agent scripts)
+    type: pip
+    os: windows
+    category: cli-tools
+    check_command: py -m pip show requests
+
+  - id: openpyxl
+    name: openpyxl (Excel xlsx read/write for python agent scripts)
+    type: pip
+    os: windows
+    category: cli-tools
+    check_command: py -m pip show openpyxl
+
+  - id: beautifulsoup4
+    name: beautifulsoup4 (HTML parsing for python agent scripts)
+    type: pip
+    os: windows
+    category: cli-tools
+    check_command: py -m pip show beautifulsoup4
+
+  - id: pypdf
+    name: pypdf (PDF text extraction for python agent scripts)
+    type: pip
+    os: windows
+    category: cli-tools
+    check_command: py -m pip show pypdf
+
+  - id: lxml
+    name: lxml (fast XML/HTML parsing for python agent scripts)
+    type: pip
+    os: windows
+    category: cli-tools
+    check_command: py -m pip show lxml
 
   # ============================================================================
   # npm globals (all OS): the system Node's npm, latest. Windows uses the

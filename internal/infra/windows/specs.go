@@ -3,10 +3,11 @@ package windows
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/eajdias/envctl/internal/infra/executil"
 )
 
 // SpecsFields is the closed, emission-ordered set of fields the specs probe
@@ -121,7 +122,7 @@ func SpecsProbe(ctx context.Context) (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, specsProbeTimeout)
 	defer cancel()
 	//nolint:gosec // G204: fixed, repo-embedded script, no user input.
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", specsProbeScript())
+	cmd := executil.PowerShellCmd(ctx, specsProbeScript())
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		head := strings.TrimSpace(string(out))

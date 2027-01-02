@@ -47,7 +47,7 @@ func RefreshWindowsPath(ctx context.Context) {
 		return
 	}
 	script := `$m=[Environment]::GetEnvironmentVariable('Path','Machine'); $u=[Environment]::GetEnvironmentVariable('Path','User'); if ($u) { "$m;$u" } else { $m }`
-	out, err := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script).Output()
+	out, err := PowerShellCmd(ctx, script).Output()
 	if err != nil {
 		return
 	}

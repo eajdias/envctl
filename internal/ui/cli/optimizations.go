@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime"
 
 	"github.com/pterm/pterm"
 
 	"github.com/eajdias/envctl/internal/domain/entity"
+	"github.com/eajdias/envctl/internal/infra/executil"
 	"github.com/eajdias/envctl/internal/usecase"
 )
 
@@ -27,7 +27,7 @@ func winUtilPowerShellArgs() []string {
 
 func runWinUtil(ctx context.Context) error {
 	//nolint:gosec // fixed executable + fixed documented arguments; no user-controlled input.
-	cmd := exec.CommandContext(ctx, "powershell.exe", winUtilPowerShellArgs()...)
+	cmd := executil.PowerShellArgs(ctx, winUtilPowerShellArgs()...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {

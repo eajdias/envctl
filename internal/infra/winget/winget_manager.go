@@ -49,19 +49,7 @@ func (w *wingetManager) IsInstalled(ctx context.Context, pkg entity.Package) (bo
 }
 
 func (w *wingetManager) Install(ctx context.Context, pkg entity.Package) error {
-	args := []string{
-		"install",
-		"--id", pkg.ID,
-		"--exact",
-		"--accept-package-agreements",
-		"--accept-source-agreements",
-		"--silent",
-	}
-
-	if len(pkg.Args) > 0 {
-		args = append(args, pkg.Args...)
-	}
-
+	args := wingetInstallArgs(pkg, isElevated())
 	cmd := exec.CommandContext(ctx, "winget", args...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -78,6 +66,28 @@ func (w *wingetManager) Install(ctx context.Context, pkg entity.Package) error {
 	// resolve the new binaries by bare name.
 	executil.RefreshWindowsPath(ctx)
 	return nil
+}
+
+// wingetInstallArgs builds the install invocation. From an elevated shell,
+// winget refuses user-scope packages (exit 0x8a15007d: "operation not allowed
+// in an administrator context"); requesting machine scope installs portable
+// packages instead of failing provisioning.
+func wingetInstallArgs(pkg entity.Package, elevated bool) []string {
+	args := []string{
+		"install",
+		"--id", pkg.ID,
+		"--exact",
+		"--accept-package-agreements",
+		"--accept-source-agreements",
+		"--silent",
+	}
+	if elevated {
+		args = append(args, "--scope", "machine")
+	}
+	if len(pkg.Args) > 0 {
+		args = append(args, pkg.Args...)
+	}
+	return args
 }
 
 func (w *wingetManager) ListInstalled(ctx context.Context) ([]entity.Package, error) {

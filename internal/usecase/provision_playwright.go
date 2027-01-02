@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/eajdias/envctl/internal/domain/entity"
+	"github.com/eajdias/envctl/internal/infra/executil"
 )
 
 // playwrightBrowserCacheDir returns the Playwright browser cache directory for
@@ -108,6 +109,30 @@ func playwrightChromiumUsable(cacheDir string) (bool, []string) {
 	return true, nil
 }
 
+// playwrightCLIAvailable reports whether playwright-cli resolves. Windows
+// reloads PATH from the registry first because run shell (which persists the
+// npm global dir) may have just updated it; POSIX uses the toolchain shell.
+func (uc *ProvisionBootstrapUseCase) playwrightCLIAvailable(ctx context.Context) bool {
+	if runtime.GOOS == "windows" {
+		executil.RefreshWindowsPath(ctx)
+		_, err := exec.LookPath("playwright-cli")
+		return err == nil
+	}
+	_, err := uc.runShell(ctx, "command -v playwright-cli >/dev/null 2>&1")
+	return err == nil
+}
+
+// runPlaywrightCLI runs playwright-cli with the platform-native runner and
+// returns trimmed combined output.
+func (uc *ProvisionBootstrapUseCase) runPlaywrightCLI(ctx context.Context, args ...string) (string, error) {
+	if runtime.GOOS == "windows" {
+		executil.RefreshWindowsPath(ctx)
+		out, err := executil.ExecTool(ctx, "playwright-cli", args...).CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	return uc.runShell(ctx, "playwright-cli "+strings.Join(args, " "))
+}
+
 // EnsurePlaywrightBrowser installs the bundled Playwright Chromium (and, on
 // Debian/Ubuntu, the OS libraries it needs via --with-deps) when the cache has
 // no usable build. It runs after the npm packages step, which installs
@@ -123,18 +148,20 @@ func (uc *ProvisionBootstrapUseCase) EnsurePlaywrightBrowser(ctx context.Context
 		uc.logger.Info("Playwright: Chromium present but missing system libraries: %s", strings.Join(missing, ", "))
 	}
 
-	if !uc.hasTool(ctx, "playwright-cli") {
+	if !uc.playwrightCLIAvailable(ctx) {
 		return entity.Warn("Playwright", "Chromium browser", "playwright-cli not found on PATH",
-			"run 'envctl run packages' (installs @playwright/cli), then re-run 'envctl run vps'")
+			"run 'envctl run npm' (installs @playwright/cli), then re-run provisioning")
 	}
 
-	cmd := "playwright-cli install-browser chromium"
+	args := []string{"install-browser", "chromium"}
+	hint := "playwright-cli install-browser chromium"
 	if runtime.GOOS == "linux" && entity.DetectedPlatform().Family == entity.DistroDebian {
-		cmd += " --with-deps"
+		args = append(args, "--with-deps")
+		hint += " --with-deps"
 	}
-	if out, err := uc.runShell(ctx, cmd); err != nil {
+	if out, err := uc.runPlaywrightCLI(ctx, args...); err != nil {
 		return entity.Warn("Playwright", "Chromium browser", fmt.Sprintf("install-browser failed: %v (%s)", err, out),
-			"run '"+cmd+"' manually")
+			"run '"+hint+"' manually")
 	}
 
 	if usable, missing := playwrightChromiumUsable(cacheDir); usable {

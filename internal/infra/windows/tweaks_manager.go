@@ -3,7 +3,6 @@ package windows
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"runtime"
 	"sort"
 	"strconv"
@@ -279,7 +278,7 @@ func (m *TweaksManager) probeStartup(ctx context.Context, names []string) (map[s
 		return map[string]string{}, nil
 	}
 	//nolint:gosec // G204: names come from the embedded manifest (same trust level as the package tables) and reach PowerShell only as single-quoted literals via psQuote; no shell, no expansion. Asserted by TestStartupScriptsQuoteAdversarialNames.
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", startupProbeScript(names))
+	cmd := executil.PowerShellCmd(ctx, startupProbeScript(names))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("failed to probe startup entries: %s (%w)", strings.TrimSpace(string(out)), err)
@@ -320,7 +319,7 @@ func (m *TweaksManager) CheckTweak(ctx context.Context, tweak entity.WindowsTwea
 $f = Get-WindowsOptionalFeature -Online -FeatureName '%s' -ErrorAction SilentlyContinue
 if ($f -and $f.State -eq 'Enabled') { Write-Output "ENABLED" } else { Write-Output "DISABLED" }
 `, executil.PSQuote(tweak.Name))
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", psScript)
+		cmd := executil.PowerShellCmd(ctx, psScript)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return false, "", fmt.Errorf("failed to check feature %s: %w", tweak.Name, err)
@@ -342,7 +341,7 @@ if ($f -and $f.State -eq 'Enabled') { Write-Output "ENABLED" } else { Write-Outp
 		checkPsScript := fmt.Sprintf(
 			`try { Import-Module -Name '%s' -Force -ErrorAction Stop; Write-Output "INSTALLED" } catch { Write-Output "MISSING" }`,
 			executil.PSQuote(tweak.Name))
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", checkPsScript)
+		cmd := executil.PowerShellCmd(ctx, checkPsScript)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return false, "", fmt.Errorf("failed to check PowerShell module %s: %w", tweak.Name, err)
@@ -363,7 +362,7 @@ if ($f -and $f.State -eq 'Enabled') { Write-Output "ENABLED" } else { Write-Outp
 				` if (Get-AppxPackage -Name '%s' -ErrorAction SilentlyContinue) { Write-Output "INSTALLED" } else { Write-Output "ABSENT" }`+
 				` }`,
 			executil.PSQuote(tweak.Name), executil.PSQuote(tweak.Name))
-		appxCmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", appxScript)
+		appxCmd := executil.PowerShellCmd(ctx, appxScript)
 		appxOut, appErr := appxCmd.CombinedOutput()
 		if appErr != nil {
 			return false, "", fmt.Errorf("failed to check Appx package %s: %w", tweak.Name, appErr)
@@ -382,7 +381,7 @@ if ($f -and $f.State -eq 'Enabled') { Write-Output "ENABLED" } else { Write-Outp
 $s = Get-Service -Name '%s' -ErrorAction SilentlyContinue
 if (-not $s) { Write-Output "NOT_PRESENT" } else { Write-Output ("STATE:" + $s.StartType.ToString()) }
 `, executil.PSQuote(tweak.Name))
-		svcCmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", svcScript)
+		svcCmd := executil.PowerShellCmd(ctx, svcScript)
 		svcOut, svcErr := svcCmd.CombinedOutput()
 		if svcErr != nil {
 			return false, "", fmt.Errorf("failed to check service %s: %w", tweak.Name, svcErr)
@@ -414,7 +413,7 @@ if (-not $s) { Write-Output "NOT_PRESENT" } else { Write-Output ("STATE:" + $s.S
 		if err != nil {
 			return false, "", err
 		}
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", checkScript)
+		cmd := executil.PowerShellCmd(ctx, checkScript)
 		out, cmdErr := cmd.CombinedOutput()
 		if cmdErr != nil {
 			return false, "", fmt.Errorf("failed to run Tier 3 command check %s: %w", tweak.Name, cmdErr)
@@ -426,7 +425,7 @@ if (-not $s) { Write-Output "NOT_PRESENT" } else { Write-Output ("STATE:" + $s.S
 
 	case "onedrive":
 		checkScript, _ := onedriveScripts()
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", checkScript)
+		cmd := executil.PowerShellCmd(ctx, checkScript)
 		out, cmdErr := cmd.CombinedOutput()
 		if cmdErr != nil {
 			return false, "", fmt.Errorf("failed to check OneDrive: %w", cmdErr)
@@ -451,7 +450,7 @@ if (Test-Path $path) {
     Write-Output "PATH_NOT_FOUND"
 }
 `, executil.PSQuote(tweak.Path), executil.PSQuote(tweak.Name))
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", psScript)
+		cmd := executil.PowerShellCmd(ctx, psScript)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return false, "", fmt.Errorf("failed to read registry %s\\%s: %w", tweak.Path, tweak.Name, err)
@@ -554,7 +553,7 @@ foreach ($e in $entries) {
   }
 }
 `, strings.Join(entryLines, ",\n"))
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+	cmd := executil.PowerShellCmd(ctx, script)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		for _, i := range idx {
@@ -602,7 +601,7 @@ func (m *TweaksManager) checkAppxBatch(ctx context.Context, tweaks []entity.Wind
 		` } catch {` +
 		` Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { Write-Output ("DEBLOATAPPX|||" + $_.Name) }` +
 		` }`
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", appxBatchScript)
+	cmd := executil.PowerShellCmd(ctx, appxBatchScript)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		for _, i := range idx {
@@ -644,7 +643,7 @@ func (m *TweaksManager) checkServiceBatch(ctx context.Context, tweaks []entity.W
   if ($s) { Write-Output ("DEBLOATSVC|||" + $s.Name + "|||" + $s.StartType.ToString()) }
   else { Write-Output ("DEBLOATSVC|||" + $n + "|||NOT_PRESENT") }
 }`, strings.Join(quoted, ","))
-	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+	cmd := executil.PowerShellCmd(ctx, script)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		for _, i := range idx {
@@ -706,7 +705,7 @@ func (m *TweaksManager) ApplyTweak(ctx context.Context, tweak entity.WindowsTwea
 	switch strings.ToLower(tweak.Type) {
 	case "feature":
 		psScript := fmt.Sprintf(`Enable-WindowsOptionalFeature -Online -FeatureName '%s' -NoRestart -ErrorAction Stop`, executil.PSQuote(tweak.Name))
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", psScript)
+		cmd := executil.PowerShellCmd(ctx, psScript)
 		out, err := cmd.CombinedOutput()
 		exitCode := 0
 		if cmd.ProcessState != nil {
@@ -742,7 +741,7 @@ if (Get-Command Install-PSResource -ErrorAction SilentlyContinue) {
     Install-Module -Name '%s' -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop
 }
 Import-Module -Name '%s' -Force -ErrorAction Stop`, executil.PSQuote(tweak.Name), executil.PSQuote(tweak.Name), executil.PSQuote(tweak.Name), executil.PSQuote(tweak.Name))
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", psScript)
+		cmd := executil.PowerShellCmd(ctx, psScript)
 		out, err := cmd.CombinedOutput()
 		exitCode := 0
 		if cmd.ProcessState != nil {
@@ -758,7 +757,7 @@ Import-Module -Name '%s' -Force -ErrorAction Stop`, executil.PSQuote(tweak.Name)
 		// -AllUsers needs elevation; without it the error surfaces with the
 		// admin hint added by the caller.
 		appxScript := fmt.Sprintf(`Get-AppxPackage -Name '%s' -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction Stop`, executil.PSQuote(tweak.Name))
-		appxCmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", appxScript)
+		appxCmd := executil.PowerShellCmd(ctx, appxScript)
 		appxOut, appErr := appxCmd.CombinedOutput()
 		exitCode := 0
 		if appxCmd.ProcessState != nil {
@@ -783,7 +782,7 @@ Import-Module -Name '%s' -Force -ErrorAction Stop`, executil.PSQuote(tweak.Name)
 		default:
 			return fmt.Errorf("unsupported service state %q for %s (want Disabled or Manual)", expectedState, tweak.Name)
 		}
-		svcCmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", svcScript)
+		svcCmd := executil.PowerShellCmd(ctx, svcScript)
 		svcOut, svcErr := svcCmd.CombinedOutput()
 		exitCode := 0
 		if svcCmd.ProcessState != nil {
@@ -813,7 +812,7 @@ Import-Module -Name '%s' -Force -ErrorAction Stop`, executil.PSQuote(tweak.Name)
 		}
 		startupScript := startupRemovalScript(tweak.Name, targets)
 		//nolint:gosec // G204: the name comes from the embedded manifest (same trust level as the package tables) and reaches PowerShell only as a single-quoted literal via psQuote, then through [WildcardPattern]::Escape; paths are the fixed Run keys or GetFolderPath results. No shell, no expansion. Asserted by TestStartupScriptsQuoteAdversarialNames and TestStartupScriptsNeutralizeWildcardNames.
-		startupCmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", startupScript)
+		startupCmd := executil.PowerShellCmd(ctx, startupScript)
 		startupOut, startupErr := startupCmd.CombinedOutput()
 		exitCode := 0
 		if startupCmd.ProcessState != nil {
@@ -830,7 +829,7 @@ Import-Module -Name '%s' -Force -ErrorAction Stop`, executil.PSQuote(tweak.Name)
 		if err != nil {
 			return err
 		}
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", applyScript)
+		cmd := executil.PowerShellCmd(ctx, applyScript)
 		out, cmdErr := cmd.CombinedOutput()
 		exitCode := 0
 		if cmd.ProcessState != nil {
@@ -844,7 +843,7 @@ Import-Module -Name '%s' -Force -ErrorAction Stop`, executil.PSQuote(tweak.Name)
 
 	case "onedrive":
 		_, applyScript := onedriveScripts()
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", applyScript)
+		cmd := executil.PowerShellCmd(ctx, applyScript)
 		out, cmdErr := cmd.CombinedOutput()
 		exitCode := 0
 		if cmd.ProcessState != nil {
@@ -871,7 +870,7 @@ if (-not (Test-Path $path)) {
 }
 Set-ItemProperty -Path $path -Name $name -Value $val -Type $type -Force | Out-Null
 `, executil.PSQuote(tweak.Path), executil.PSQuote(tweak.Name), psValue(tweak.Value), executil.PSQuote(valType))
-		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", psScript)
+		cmd := executil.PowerShellCmd(ctx, psScript)
 		out, err := cmd.CombinedOutput()
 		exitCode := 0
 		if cmd.ProcessState != nil {
