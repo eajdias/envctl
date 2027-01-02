@@ -477,6 +477,10 @@ func runVPSProfile(perfOpts usecase.PerformanceOptions) error {
 			runPackagesProvisioning("")
 			return nil
 		}, true},
+		{"Provisioning Playwright Chromium (browser + OS dependencies)", func() error {
+			runPlaywrightBrowserProvisioning()
+			return nil
+		}, false},
 		// The profile is a hard requirement on this path, not an optional extra:
 		// the owner declared Ubuntu Server 24+ as the only server target, so a host
 		// outside the manifest's declared minimum must fail loudly instead of
@@ -886,6 +890,28 @@ func runPackagesProvisioning(filterType entity.PackageType) {
 		func(ctx context.Context, onProgress usecase.PackageProgressHandler) ([]entity.Package, error) {
 			return appCtx.ProvisionPkgsUC.Execute(ctx, filterType, onProgress)
 		})
+}
+
+// runPlaywrightBrowserProvisioning ensures the bundled Playwright Chromium
+// (with OS dependencies on Debian/Ubuntu) is installed after the npm packages
+// step has provided playwright-cli. Without --with-deps the browser downloads
+// but cannot launch on a minimal Ubuntu Server (missing libatk/libgbm/libcups/...).
+func runPlaywrightBrowserProvisioning() {
+	if dryRunSkip("playwright browser") {
+		return
+	}
+	spinner, _ := pterm.DefaultSpinner.Start("Ensuring Playwright Chromium (browser + OS dependencies)...")
+	ctx := context.Background()
+
+	diag := appCtx.ProvisionBootstrapUC.EnsurePlaywrightBrowser(ctx)
+	if diag.Category == entity.DiagOK {
+		spinner.Success(fmt.Sprintf("  [Playwright] %s: %s", diag.Target, diag.Details))
+		return
+	}
+	spinner.Warning(fmt.Sprintf("  [Playwright] %s: %s", diag.Target, diag.Details))
+	if diag.FixHint != "" {
+		pterm.Info.Printf("      fix: %s\n", diag.FixHint)
+	}
 }
 
 func runGamingProvisioning() {

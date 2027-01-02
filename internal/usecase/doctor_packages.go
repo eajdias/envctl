@@ -77,28 +77,31 @@ func (uc *DoctorAuditUseCase) auditBrowserStack(addDiag func(entity.Diagnostic))
 		}
 	}
 	if browserCacheDir != "" {
-		found := false
-		if entries, err := os.ReadDir(browserCacheDir); err == nil {
-			for _, e := range entries {
-				n := e.Name()
-				if strings.HasPrefix(n, "chromium-") || strings.HasPrefix(n, "chromium_headless_shell-") {
-					found = true
-					break
-				}
-			}
-		}
-		if found {
+		usable, missing := playwrightChromiumUsable(browserCacheDir)
+		switch {
+		case usable:
 			addDiag(entity.OK(
 				"Browser",
 				"Playwright Chromium",
-				fmt.Sprintf("Bundled Chromium present in %s (playwright-cli ready)", browserCacheDir),
+				fmt.Sprintf("Bundled Chromium present and loadable in %s (playwright-cli ready)", browserCacheDir),
 			))
-		} else {
+		case len(missing) > 0:
+			addDiag(entity.Warn(
+				"Browser",
+				"Playwright Chromium",
+				fmt.Sprintf("Bundled Chromium present in %s but cannot launch — missing system libraries: %s", browserCacheDir, strings.Join(missing, ", ")),
+				"run 'playwright-cli install-browser chromium --with-deps'",
+			))
+		default:
+			hint := "run 'playwright-cli install-browser chromium'"
+			if runtime.GOOS == "linux" {
+				hint = "run 'playwright-cli install-browser chromium --with-deps'"
+			}
 			addDiag(entity.Warn(
 				"Browser",
 				"Playwright Chromium",
 				fmt.Sprintf("No bundled Chromium in %s — playwright-cli cannot launch a browser", browserCacheDir),
-				"run 'bunx @playwright/cli@latest install-browser chromium'",
+				hint,
 			))
 		}
 	}
@@ -184,16 +187,9 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 				// Not a PATH binary: the bundled build lives under
 				// ~/.cache/ms-playwright (see the Browser/Playwright
 				// Chromium check). Mirror that logic here so both
-				// diagnostics agree.
-				if entries, err := os.ReadDir(filepath.Join(userHomeDir, ".cache", "ms-playwright")); err == nil {
-					for _, e := range entries {
-						n := e.Name()
-						if strings.HasPrefix(n, "chromium-") || strings.HasPrefix(n, "chromium_headless_shell-") {
-							found = true
-							break
-						}
-					}
-				}
+				// diagnostics agree — including the Linux shared-library
+				// check (a downloaded browser without OS libs cannot launch).
+				found, _ = playwrightChromiumUsable(playwrightBrowserCacheDir(userHomeDir))
 			} else {
 				found = func() bool {
 					//nolint:gosec // G204: t.name is a manifest-declared tool name, not user input.
@@ -217,8 +213,10 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 				))
 			} else {
 				details := "Tool not found on PATH (" + t.name + ")"
+				fixHint := "run 'envctl run bootstrap'"
 				if t.name == "playwright-chromium" {
-					details = "No bundled Chromium in ~/.cache/ms-playwright"
+					details = "No usable bundled Chromium in ~/.cache/ms-playwright"
+					fixHint = "run 'playwright-cli install-browser chromium --with-deps'"
 				}
 				if t.name == "fzf" {
 					if fzfVersion == "" {
@@ -231,7 +229,7 @@ func (uc *DoctorAuditUseCase) auditLinuxToolchain(ctx context.Context, addDiag f
 					"LinuxBootstrap",
 					t.desc,
 					details,
-					"run 'envctl run bootstrap'",
+					fixHint,
 				))
 			}
 		}
