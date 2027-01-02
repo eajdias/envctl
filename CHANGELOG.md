@@ -13,6 +13,21 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Removed
+
+- **Wrapper `pw` removido (`configs/bin/pw*`, `pw_wrapper*` no `shell.yaml`):**
+  o hang do `playwright-cli` no Windows era causado por handles de pipe herdados
+  no shell, e o OpenCode corrigiu o lado dele com drain limitado pós-exit
+  (`anomalyco/opencode#46085`, mergeado em 2026-08-31, fechando `#20902`/`#24731`);
+  o upstream `microsoft/playwright#41530` segue `not planned` e o spawn do
+  daemon em `@playwright/cli` 0.1.27 não mudou. `playwright-cli` agora roda
+  direto no shell (com output real também no Windows), sem wrapper. Limpeza
+  adicionada para `~/.local/bin/pw{,.cjs,.cmd}` (`stale_pw_wrapper`,
+  `stale_pw_launcher`/`stale_pw_launcher_cmd`), auditoria `Browser/pw wrapper`
+  e fallback `pw.cmd` do PATH removidos do `doctor`; docs, skills e memória
+  atualizados. Em shells/CI fora do OpenCode que ainda esperem EOF de pipes
+  herdados, o hang pode persistir.
+
 ## [2.5.1](https://github.com/eajdias/envctl/compare/v2.5.0...v2.5.1) (2027-01-02)
 
 ### Fixed

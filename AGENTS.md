@@ -9,7 +9,7 @@ Key entry points: `internal/ui/cli/` (cobra commands `run`, `doctor`,
 `update`, `opencode`), `internal/usecase/` (business logic),
 `internal/infra/` (platform adapters), `manifests/*.yaml` (declarative specs),
 `configs/` (embedded templates, `//go:embed` via `assets.go`),
-`configs/bin/` helpers deployed to `~/.local/bin` (`pw`, health-checks).
+`configs/bin/` helpers deployed to `~/.local/bin` (health-checks).
 
 ## Project state (read this before changing anything)
 

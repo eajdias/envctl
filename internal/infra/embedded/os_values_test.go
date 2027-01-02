@@ -87,6 +87,9 @@ func TestOSValuesExpandToTheFormerPerOSEntries(t *testing.T) {
 		"stale_pw_screenshot_cmd": {"~/.local/bin/pw-screenshot.cmd", "windows"},
 		"stale_pw_eval":           {"~/.local/bin/pw-eval", ""},
 		"stale_pw_eval_cmd":       {"~/.local/bin/pw-eval.cmd", "windows"},
+		"stale_pw_wrapper":        {"~/.local/bin/pw.cjs", ""},
+		"stale_pw_launcher":       {"~/.local/bin/pw", ""},
+		"stale_pw_launcher_cmd":   {"~/.local/bin/pw.cmd", "windows"},
 	}
 	gotItems := map[string]bool{}
 	for _, item := range items {
@@ -130,14 +133,6 @@ func TestOSValuesExpandToTheFormerPerOSEntries(t *testing.T) {
 			ID: "agents_manifest_arch", Source: "configs/AGENTS.arch.md",
 			Destination: "~/.config/opencode/AGENTS.md", OS: "arch,cachyos", Category: "opencode",
 			Merge: entity.MergeMarkdownSections,
-		},
-		"pw_wrapper_cmd": {
-			ID: "pw_wrapper_cmd", Source: "configs/bin/pw.cmd",
-			Destination: "~/.local/bin/pw.cmd", OS: "windows",
-		},
-		"pw_wrapper_sh": {
-			ID: "pw_wrapper_sh", Source: "configs/bin/pw",
-			Destination: "~/.local/bin/pw", OS: "arch,cachyos,debian,ubuntu", Executable: true,
 		},
 	}
 	gotConfigs := map[string]bool{}

@@ -113,7 +113,7 @@ func (uc *DoctorAuditUseCase) auditPyLauncherDefault(ctx context.Context, addDia
 	))
 }
 
-// 1.5. Audit ~/.local/bin on PATH (provisioned helpers like `pw` live here).
+// 1.5. Audit ~/.local/bin on PATH (bootstrap tools and helper binaries live here).
 func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic)) {
 	if localBin, err := uc.fsManager.ExpandUserPath("~/.local/bin"); err == nil && localBin != "" {
 		onPath := false
@@ -125,8 +125,6 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 						break
 					}
 				}
-			} else if p, err := exec.LookPath("pw.cmd"); err == nil && p != "" {
-				onPath = true
 			}
 		} else {
 			// The audit reads every managed startup file (fish included) with the
@@ -149,7 +147,7 @@ func (uc *DoctorAuditUseCase) auditLocalBinPATH(addDiag func(entity.Diagnostic))
 			addDiag(entity.Warn(
 				"Environment",
 				"PATH (~/.local/bin)",
-				"~/.local/bin is not on PATH — provisioned helpers (pw) do not resolve by bare name",
+				"~/.local/bin is not on PATH — provisioned helpers do not resolve by bare name",
 				"run 'envctl run shell' to prepend ~/.local/bin to the user PATH",
 			))
 		}
